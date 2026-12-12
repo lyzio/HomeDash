@@ -1,6 +1,7 @@
 name: Bygg paket
 on:
   push:
+    paths-ignore: ["site/**", ".github/workflows/pages.yml"]  # sidan ska inte ge en ny appversion
   pull_request:
 
 permissions:
