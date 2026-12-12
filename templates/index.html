@@ -3,21 +3,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-body{max-width:none;min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;
+body{max-width:none;height:100vh;height:100dvh;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;
   padding:max(16px,env(safe-area-inset-top)) 18px 12px}
 header{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
 header h1{margin:0;font-size:clamp(24px,3.4vw,42px)}
 #clock{font-size:clamp(32px,5vw,64px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
-main{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-main section{margin:0;padding:16px 22px;border-radius:18px;font-size:clamp(16px,1.9vw,22px);overflow-wrap:anywhere}
+main{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
+main section{margin:0;padding:12px 22px;border-radius:18px;font-size:clamp(13px,min(1.9vw,2.5vh),22px);overflow:hidden;overflow-wrap:anywhere}
 h2{margin:0 0 6px;font-size:1em;color:{{ theme.primary }}}
 p{margin:6px 0}
-.big{font-size:clamp(48px,7.5vw,96px);line-height:1.1}
+.big{font-size:clamp(36px,min(7.5vw,11vh),96px);line-height:1.1}
 .badge{display:block;text-align:center;border-radius:12px;padding:8px;font-weight:700;color:#000}
 .transition{background:#ffd23f}.fresh{background:#5aa9ff}.grey{background:#b8c0c8}.optimal{background:#4cd97b}.risk{background:#ff6b6b}
-.event{display:flex;gap:12px;align-items:baseline;border-left:6px solid;padding-left:10px;margin:10px 0}
-.event b{min-width:4em}.past{opacity:.5}
-@media (max-width:640px){main{grid-template-columns:1fr}}
+.event{display:flex;gap:12px;align-items:baseline;border-left:6px solid;padding-left:10px;margin:6px 0}
+.event span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.event b{min-width:4em}[hidden]{display:none!important}
+@media (max-width:640px){body{height:auto;min-height:100dvh;overflow:visible}main{grid-template-columns:1fr;grid-template-rows:none}}
 </style>
 {% endblock %}
 {% block content %}
@@ -49,10 +50,12 @@ p{margin:6px 0}
 <section>
   <h2>Idag</h2>
   {% if agenda.error %}<p>{{ agenda.error }}</p>{% else %}
-    {% for e in agenda.events %}
-    <div class="event {{ 'past' if e.past }}" style="border-color:{{ marks.get(e.colors.get(screen), theme.text) }}"><b>{{ e.time }}</b><span>{{ e.title }}</span></div>
-    {% else %}<p>Inget planerat</p>{% endfor %}
-    {% if agenda.note %}<p><small>{{ agenda.note }}</small></p>{% endif %}
+  {% macro row(e) %}<div class="event" {% if e.until %}data-until="{{ e.until }}"{% endif %} style="border-color:{{ marks.get(e.colors.get(screen), theme.text) }}"><b>{{ e.time }}</b><span>{{ e.title }}</span></div>{% endmacro %}
+  <div id="today">{% for e in agenda.events %}{{ row(e) }}{% endfor %}</div>
+  <p id="none" {% if agenda.events %}hidden{% endif %}>Inget mer idag</p>
+  <p id="more" hidden></p>
+  {% if agenda.tomorrow %}<div id="tomorrow"><h2>Imorgon</h2>{% for e in agenda.tomorrow %}{{ row(e) }}{% endfor %}</div>{% endif %}
+  {% if agenda.note %}<p><small>{{ agenda.note }}</small></p>{% endif %}
   {% endif %}
 </section>
 </main>
@@ -60,6 +63,36 @@ p{margin:6px 0}
 const clock = () => document.getElementById('clock').textContent =
   new Date().toLocaleTimeString('sv-SE', {hour: '2-digit', minute: '2-digit'});
 clock(); setInterval(clock, 1000);
+
+// Döljer det som passerat och visar så mycket som får plats utan att scrolla
+function fit() {
+  const today = document.getElementById('today');
+  if (!today) return;
+  const card = today.parentElement, more = document.getElementById('more');
+  const tomorrow = document.getElementById('tomorrow');
+  const over = () => card.scrollHeight > card.clientHeight;
+  const live = e => !e.dataset.until || e.dataset.until * 1000 > Date.now();
+  card.querySelectorAll('.event').forEach(e => e.hidden = !live(e));
+  const rows = [...today.children].filter(live);
+  document.getElementById('none').hidden = rows.length > 0;
+  more.hidden = true;
+  if (tomorrow) tomorrow.hidden = false;
+  // först kortas imorgon, sedan slutet av idag
+  if (tomorrow) {
+    const later = [...tomorrow.querySelectorAll('.event')];
+    while (over() && later.length) later.pop().hidden = true;
+    tomorrow.hidden = !later.length;
+  }
+  let dropped = 0;
+  while (over() && rows.length > 1) {
+    rows.pop().hidden = true;
+    more.textContent = `+ ${++dropped} till idag`;
+    more.hidden = false;
+  }
+}
+addEventListener('resize', fit);
+document.fonts.ready.then(fit);
+fit(); setInterval(fit, 30000);
 // ladda bara om när servern svarar, så att sidan inte blir tom om nätet är nere
 setInterval(() => fetch(location.href, {cache: 'no-store'})
   .then(r => r.ok && location.reload()).catch(() => {}), 300000);

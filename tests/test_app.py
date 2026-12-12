@@ -69,7 +69,8 @@ week_ago = (now - timedelta(days=7)).strftime("%Y%m%d")
 google = ics(f"DTSTART;TZID=Europe/Stockholm:{week_ago}T180000\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Veckoträning",
              f"DTSTART;VALUE=DATE:{today}\r\nSUMMARY:Heldagsgrej",
              f"DTSTART;VALUE=DATE:{yesterday}\r\nDTEND;VALUE=DATE:{today}\r\nSUMMARY:Igårgrej")
-soverin = ics(f"DTSTART;TZID=Europe/Stockholm:{today}T090000\r\nDTEND;TZID=Europe/Stockholm:{today}T100000\r\nSUMMARY:Tandläkare")
+soverin = ics(f"DTSTART;TZID=Europe/Stockholm:{(now + timedelta(days=1)).strftime('%Y%m%d')}T110000\r\nDTEND;TZID=Europe/Stockholm:{(now + timedelta(days=1)).strftime('%Y%m%d')}T120000\r\nSUMMARY:Morgondagsmöte",
+              f"DTSTART;TZID=Europe/Stockholm:{today}T090000\r\nDTEND;TZID=Europe/Stockholm:{today}T100000\r\nSUMMARY:Tandläkare")
 
 class T:
     def __init__(s, text="", code=207): s.text, s.content, s.status_code, s.headers = text, text.encode(), code, {}
@@ -107,9 +108,17 @@ c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/da
 c.post("/admin/kalender", data={"csrf": t, "kind": "ics", "name": "Google", "url": "https://cal.example/hemlig.ics", "color_inky6": "blue"})
 c.post("/admin/kalender", data={"csrf": t, "kind": "caldav", "name": "Soverin", "url": "https://caldav.example.net", "user": "u", "password": "hemligt-losen", "color_inky6": "red"})
 page = c.get("/").text
-for word in ("Distanspass", "1 h 30 min", "42,0 km", "-20 %", "Optimal", "Tandläkare", "Veckoträning", "Heldagsgrej"):
+# Fasta klockslag, så att testet inte beror på när det körs
+real_now = sources.now
+sources.now = lambda: real_now().replace(hour=8, minute=0)
+page = c.get("/").text
+for word in ("Distanspass", "1 h 30 min", "42,0 km", "-20 %", "Optimal", "Tandläkare", "Veckoträning", "Heldagsgrej", "Morgondagsmöte", "Imorgon"):
     assert word in page, word
 assert "Igårgrej" not in page
+sources.now = lambda: real_now().replace(hour=12, minute=0)
+later = c.get("/").text
+assert "Tandläkare" not in later and "Heldagsgrej" in later
+sources.now = lambda: real_now().replace(hour=8, minute=0)
 admin = c.get("/admin").text
 assert "/bild.png" in admin and "/bild.png" not in page
 pathlib.Path(tempfile.gettempdir(), "admin.html").write_text(admin)

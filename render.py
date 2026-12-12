@@ -159,22 +159,28 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
     if "error" in agenda:
         text(424, 304, agenda["error"], "body", 20, black, 352)
     else:
-        events = agenda["events"]
-        if len(events) > 5:  # visa hellre det som är kvar än det som redan varit
-            upcoming = [e for e in events if not e["past"]]
-            events = upcoming if len(upcoming) >= 5 else events[-5:]
+        today, tomorrow = agenda["events"], agenda["tomorrow"]
+        slots = 5  # rader som ryms i rutan
+        rows = list(today[:slots])
+        if len(today) > slots:
+            rows = today[:slots - 1] + [f"+ {len(today) - slots + 1} till idag"]
+        if not today:
+            rows = ["Inget mer idag"]
+        room = slots - len(rows)
+        if tomorrow and room >= 2:
+            rows += ["Imorgon"] + tomorrow[:room - 1]
         y = 298
-        for event in events[:5]:
-            chosen_color = event["colors"].get(screen)
-            mark = RGB[chosen_color] if chosen_color in allowed else black
-            draw.rectangle((424, y + 3, 432, y + 23), fill=mark)
-            text(440, y, event["time"], "heading", 18, black, 70)
-            text(516, y, event["title"], "body", 20, black, 260)
+        for row in rows:
+            if isinstance(row, str):
+                kind = "heading" if row == "Imorgon" else "body"
+                text(424, y, row, kind, 18, color["rubriker"] if row == "Imorgon" else black, 352)
+            else:
+                chosen_color = row["colors"].get(screen)
+                mark = RGB[chosen_color] if chosen_color in allowed else black
+                draw.rectangle((424, y + 3, 432, y + 23), fill=mark)
+                text(440, y, row["time"], "heading", 18, black, 70)
+                text(516, y, row["title"], "body", 20, black, 260)
             y += 30
-        if len(events) > 5:
-            text(440, y, f"+ {len(events) - 5} till", "body", 16, black, 300)
-        if not agenda["events"]:
-            text(424, 304, "Inget planerat", "body", 20, black, 352)
         if agenda["note"]:
             text(424, 458, agenda["note"], "body", 14, black, 352)
     return image
