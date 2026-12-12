@@ -92,9 +92,11 @@ def pet_action(action):
 def image():
     config = store.load()
     screen = request.args.get("skarm", screens.palette(config))
-    if screen not in render.SCREENS:
+    wanted = request.args.get("storlek")
+    size = render.SIZES.get(wanted) if wanted else screens.size(config)
+    if screen not in render.SCREENS or not size:
         abort(404)
-    response = send_file(render.png(config, screen), mimetype="image/png")
+    response = send_file(render.png(config, screen, size), mimetype="image/png")
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -158,6 +160,7 @@ def admin():
                            preview=request.args.get("skarm") if request.args.get("skarm")
                            in render.SCREENS else screens.palette(config),
                            profiles=screens.PROFILES, screen_state=screens.state(),
+                           size=screens.size(config), sizes=render.SIZES,
                            screens=render.SCREENS, parts=render.PARTS,
                            names=render.COLOR_NAMES,
                            mixes={k: render.mixes(k) for k in render.SCREENS},
@@ -218,6 +221,8 @@ def save_settings():
             config["form_mode"] = request.form["form_mode"]
         if screen in render.SCREENS:
             config["screen"] = screen
+        if request.form.get("size") in render.SIZES:
+            config["size"] = request.form["size"]
         for key, (_, allowed) in render.SCREENS.items():
             for part in render.PARTS:
                 chosen = request.form.get(f"{key}_{part}")

@@ -19,7 +19,7 @@ pip download --quiet --no-deps --only-binary=:all: --dest build/wheels inky==2.7
 for wheel in build/wheels/*.whl; do python3 -m zipfile -e "$wheel" "$VENDOR"; done
 mkdir -p "$VENDOR/waveshare_epd"
 : > "$VENDOR/waveshare_epd/__init__.py"
-for file in epdconfig.py epd7in5b_V2.py; do
+for file in epdconfig.py epd7in5b_V2.py epd7in5_V2.py epd7in3e.py; do
     curl -fsSL "$WAVESHARE/$file" -o "$VENDOR/waveshare_epd/$file"
 done
 install -m 755 packaging/postinst packaging/prerm "$ROOT/DEBIAN/"

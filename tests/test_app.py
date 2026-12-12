@@ -162,6 +162,16 @@ for screen, (_, allowed) in render.SCREENS.items():
             if colour == "orange":
                 image.save(pathlib.Path(tempfile.gettempdir(), "homedash-orange.png"))
 assert "Orange (röd + gul)" in c.get("/admin").text
+# 800x600 och svartvitt
+from PIL import Image
+for screen, (_, allowed) in render.SCREENS.items():
+    image = Image.open(io.BytesIO(c.get(f"/bild.png?skarm={screen}&storlek=800x600").data))
+    assert image.size == (800, 600) and {col for _, col in image.getcolors(100)} <= {render.RGB[x] for x in allowed + ["white"]}
+assert c.get("/bild.png?storlek=9999x9999").status_code == 404
+assert render.mixes("bw") == ["pattern", "light", "dark"]
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "screen": "bw", "size": "800x600"})
+assert Image.open(io.BytesIO(c.get("/bild.png").data)).size == (800, 600)
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "screen": "inky6", "size": "800x480"})
 # Ansluten skärm: ritas när något ändrats, men inte i onödan
 import screens, show
 sent = []

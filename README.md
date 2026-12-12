@@ -42,13 +42,15 @@ För att en liten språkmodell ska skriva meningarna (annars används färdiga):
 
 ## E-ink-skärm
 
-Inky Impression 7.3" och Waveshare 7.5" (B) är förberedda, men inte provade mot riktig hårdvara.
+Inky Impression 7.3", Waveshare 7.3" (E), 7.5" (B) och 7.5" svartvit är förberedda, men inte provade mot
+riktig hårdvara.
 
 1. Montera skärmen med Pi:n avstängd.
 2. Kör `sudo homedash-enable-screen inky` (eller `waveshare`) och sedan `sudo reboot`.
 3. Välj skärmen under Admin, fliken E-ink.
 
-Andra skärmar kan hämta bilden från `/bild.png`.
+Andra skärmar kan hämta bilden från `/bild.png`, även i 800×600:
+`/bild.png?skarm=bw&storlek=800x600` (`skarm`: `inky6`, `bwr` eller `bw`).
 
 Paketet innehåller skärmbiblioteken från [Pimoroni](https://github.com/pimoroni/inky) och
 [Waveshare](https://github.com/waveshareteam/e-Paper), båda under MIT-licens.

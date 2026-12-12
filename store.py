@@ -21,6 +21,7 @@ DEFAULTS = {
     "display": "",
     "place": None,
     "screen": "inky6",
+    "size": "800x480",
     "intervals_key": "",
     "form_mode": "percent",
     "calendars": [],
@@ -29,6 +30,8 @@ DEFAULTS = {
                   "fresh": "blue", "grey": "pattern", "optimal": "green", "risk": "red"},
         "bwr": {"rubriker": "red", "pris": "black", "vader": "black", "transition": "black",
                 "fresh": "black", "grey": "pattern", "optimal": "black", "risk": "red"},
+        "bw": {"rubriker": "black", "pris": "black", "vader": "black", "transition": "white",
+               "fresh": "light", "grey": "pattern", "optimal": "dark", "risk": "black"},
     },
 }
 

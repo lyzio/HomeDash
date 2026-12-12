@@ -1,4 +1,4 @@
-"""Skickar en färdig 800x480-bild till skärmen. Körs som: show.py <skärm> <bild.png>"""
+"""Skickar en färdig bild till skärmen. Körs som: show.py <skärm> <bild.png>"""
 import sys
 
 from PIL import Image
@@ -41,7 +41,26 @@ def waveshare75b(image):
     screen.sleep()
 
 
-DRIVERS = {"inky73": inky73, "waveshare75b": waveshare75b}
+def waveshare_full(screen, image):
+    """Skärmar vars bibliotek tar en hel bild: starta, rita, söv."""
+    if screen.init() != 0:
+        raise RuntimeError("Skärmen gick inte att starta")
+    screen.display(screen.getbuffer(image))
+    screen.sleep()
+
+
+def waveshare73e(image):
+    from waveshare_epd import epd7in3e
+    waveshare_full(epd7in3e.EPD(), image)
+
+
+def waveshare75(image):
+    from waveshare_epd import epd7in5_V2
+    waveshare_full(epd7in5_V2.EPD(), image)
+
+
+DRIVERS = {"inky73": inky73, "waveshare75b": waveshare75b,
+           "waveshare73e": waveshare73e, "waveshare75": waveshare75}
 
 if __name__ == "__main__":
     with Image.open(sys.argv[2]) as picture:

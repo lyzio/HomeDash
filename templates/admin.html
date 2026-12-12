@@ -137,13 +137,16 @@ input[type=url]{max-width:100%!important}
 <section>
   <h2>Så ser e-ink ut</h2>
   <p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>
-  <img src="{{ url_for('image', skarm=preview) }}" width="800" height="480" alt="Förhandsvisning av e-ink">
+  <img src="{{ url_for('image', skarm=preview) }}" width="{{ size[0] }}" height="{{ size[1] }}" alt="Förhandsvisning av e-ink">
 </section>
 <section>
     <h2>Ansluten skärm</h2>
     <label>Skärm<br><select form="settings" name="display">
       <option value="">Ingen eller annan (hämta /bild.png)</option>
       {% for key, p in profiles.items() %}<option value="{{ key }}" data-palette="{{ p.palette }}" {{ "selected" if key == config.display }}>{{ p.name }}</option>{% endfor %}
+    </select></label>
+    <label>Bildens storlek när ingen skärm är vald<br><select form="settings" name="size">
+      {% for key in sizes %}<option value="{{ key }}" {{ "selected" if key == config.size }}>{{ key }}</option>{% endfor %}
     </select></label>
     {% if config.display %}
       <p>{% if screen_state.error %}Senaste försöket misslyckades: {{ screen_state.error }}{% elif screen_state.time %}Skärmen är ritad.{% else %}Väntar på första ritningen.{% endif %}</p>

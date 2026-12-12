@@ -19,6 +19,9 @@ PROFILES = {
     "inky73": {"name": 'Inky Impression 7.3" (sex färger)', "palette": "inky6", "min_seconds": 300},
     "waveshare75b": {"name": 'Waveshare 7.5" B (röd/svart/vit)', "palette": "bwr",
                      "min_seconds": 300},
+    "waveshare73e": {"name": 'Waveshare 7.3" E (sex färger)', "palette": "inky6",
+                     "min_seconds": 300},
+    "waveshare75": {"name": 'Waveshare 7.5" (svart/vit)', "palette": "bw", "min_seconds": 300},
 }
 
 
@@ -26,6 +29,13 @@ def palette(config):
     """Vilka färger som gäller: den anslutna skärmens, annars det valda."""
     profile = PROFILES.get(config["display"])
     return profile["palette"] if profile else config["screen"]
+
+
+def size(config):
+    """Bildens storlek: de anslutna skärmarna är alla 800x480, annars det valda."""
+    if config["display"] in PROFILES:
+        return render.SIZE
+    return render.SIZES.get(config["size"], render.SIZE)
 
 
 def state():

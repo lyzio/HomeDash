@@ -19,7 +19,7 @@ screen.set_image(show.inky_image(picture))
 # skärmens egna nummer: svart 0, vit 1, gul 2, röd 3, blå 5, grön 6
 assert [int(screen.buf[5][x * 10 + 5]) for x in range(6)] == [0, 1, 2, 3, 5, 6]
 assert int(screen.buf[100][100]) == 1
-for name in ("epdconfig", "epd7in5b_V2"):
+for name in ("epdconfig", "epd7in5b_V2", "epd7in5_V2", "epd7in3e"):
     py_compile.compile(f"/usr/lib/homedash/vendor/waveshare_epd/{name}.py", cfile=f"/tmp/{name}.pyc",
                        doraise=True)
 print("SKÄRMBIBLIOTEKEN OK")

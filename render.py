@@ -14,27 +14,33 @@ import store
 import training
 
 SIZE = (800, 480)
+SIZES = {"800x480": SIZE, "800x600": (800, 600)}
 RGB = {
     "black": (0, 0, 0), "white": (255, 255, 255), "red": (255, 0, 0),
     "yellow": (255, 255, 0), "green": (0, 255, 0), "blue": (0, 0, 255),
 }
 SCREENS = {
-    "inky6": ("Sex färger (Inky)", ["black", "white", "red", "yellow", "green", "blue"]),
+    "inky6": ("Sex färger", ["black", "white", "red", "yellow", "green", "blue"]),
     "bwr": ("Röd/svart/vit", ["black", "white", "red"]),
+    "bw": ("Svart/vit", ["black", "white"]),
 }
-COLOR_NAMES = {"orange": "Orange (röd + gul)", "purple": "Lila (röd + blå)", "turquoise": "Turkos (blå + grön)",
+COLOR_NAMES = {"light": "Ljusgrå (glesa prickar)", "dark": "Mörkgrå (täta prickar)", "orange": "Orange (röd + gul)", "purple": "Lila (röd + blå)", "turquoise": "Turkos (blå + grön)",
                "lightblue": "Ljusblå (blå + vit)", "pink": "Rosa (röd + vit)", "white": "Vit", "pattern": "Rutmönster (grått)", "black": "Svart", "red": "Röd", "yellow": "Gul", "green": "Grön", "blue": "Blå"}
 # Blandningar: två färger i rutmönster. Bara för ytor, liten text blir grynig.
 MIXES = {
     "pattern": ("black", "white"), "orange": ("red", "yellow"), "purple": ("red", "blue"),
     "turquoise": ("blue", "green"), "lightblue": ("blue", "white"), "pink": ("red", "white"),
 }
+# Fler gråtoner för svartvita skärmar: (prickarnas färg, bakgrunden)
+SHADES = {"light": ("black", "white"), "dark": ("white", "black")}
+PATTERNS = set(MIXES) | set(SHADES)
 ZONES = ("transition", "fresh", "grey", "optimal", "risk")
 
 
 def mixes(screen):
     """Blandningar som går att göra med skärmens färger."""
-    return [name for name, pair in MIXES.items() if set(pair) <= set(SCREENS[screen][1])]
+    names = [name for name, pair in MIXES.items() if set(pair) <= set(SCREENS[screen][1])]
+    return names + list(SHADES) if screen == "bw" else names
 
 
 def surfaces(screen):
@@ -44,7 +50,13 @@ def surfaces(screen):
 def area(draw, box, name):
     """Fyller en yta med en ren färg eller en blandning, med svart ram."""
     left, top, right, bottom = box
-    if name in MIXES:
+    if name in SHADES:
+        dot, ground = (RGB[c] for c in SHADES[name])
+        draw.rectangle(box, fill=ground, outline=RGB["black"])
+        for x in range(left + 1, right - 1, 4):
+            for y in range(top + 1, bottom - 1, 4):
+                draw.rectangle((x, y, x + 1, y + 1), fill=dot)
+    elif name in MIXES:
         first, second = (RGB[c] for c in MIXES[name])
         for x in range(left, right + 1, 2):
             for y in range(top, bottom + 1, 2):
@@ -111,7 +123,7 @@ def wrap(draw, content, f, width):
     return rows
 
 
-def draw_pet(draw, pet, screen, font):
+def draw_pet(draw, pet, screen, font, extra=0):
     """Spalten till höger: pratbubbla, gubben, dagar till nästa stadie och baren."""
     allowed = SCREENS[screen][1]
     rgb = {name: RGB[name] if name in allowed else RGB["white"] for name in RGB}
@@ -127,27 +139,31 @@ def draw_pet(draw, pet, screen, font):
                 draw.textlength(r, font=font("body", size)) > 204 for r in rows)):
             size -= 1
             rows = wrap(draw, pet["line"], font("body", size), 200)
-        draw.rounded_rectangle((562, 70, 782, 176), radius=16, outline=black, width=3)
-        draw.polygon([(652, 174), (672, 196), (690, 174)], fill=RGB["white"])
-        draw.line([(652, 175), (672, 196), (690, 175)], fill=black, width=3)
-        top = 123 - len(rows) * (size + 7) // 2
+        down = extra // 6
+        draw.rounded_rectangle((562, 70 + down, 782, 176 + down), radius=16, outline=black, width=3)
+        draw.polygon([(652, 174 + down), (672, 196 + down), (690, 174 + down)], fill=RGB["white"])
+        draw.line([(652, 175 + down), (672, 196 + down), (690, 175 + down)], fill=black, width=3)
+        top = 123 + down - len(rows) * (size + 7) // 2
         for n, row in enumerate(rows[:3]):
             centred(top + n * (size + 7), row, font("body", size))
     mood = "happy" if pet["mood"] in ("vacation", "egg") else pet["mood"]
-    figure.paint(draw, centre, 390, 145, pet["stage"], mood, rgb)
-    draw.line((602, 394, 742, 394), fill=black, width=3)
+    base = 390 + extra * 3 // 4
+    figure.paint(draw, centre, base, 145 + extra // 3, pet["stage"], mood, rgb)
+    draw.line((602, base + 4, 742, base + 4), fill=black, width=3)
     size = 17
     while size > 12 and draw.textlength(pet["status"], font=font("body", size)) > 220:
         size -= 1
-    centred(408, pet["status"], font("body", size))
-    draw.rectangle((592, 440, 752, 458), outline=black, width=2)
+    centred(base + 18, pet["status"], font("body", size))
+    draw.rectangle((592, base + 50, 752, base + 68), outline=black, width=2)
     if pet["share"] > 0:
         fill = rgb["green"] if "green" in allowed else black
-        draw.rectangle((594, 442, 594 + round(156 * pet["share"]), 456), fill=fill)
+        draw.rectangle((594, base + 52, 594 + round(156 * pet["share"]), base + 66), fill=fill)
 
 
-def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=None, clock="nu"):
-    image = Image.new("RGB", SIZE, RGB["white"])
+def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=None, clock="nu", size=SIZE):
+    image = Image.new("RGB", size, RGB["white"])
+    extra = size[1] - SIZE[1]        # en högre skärm ger mer plats
+    half, pad = extra // 2, extra // 6  # nedre halvan flyttas ner, övre innehållet lite
     draw = ImageDraw.Draw(image)
     draw.fontmode = "1"  # ingen kantutjämning, e-ink har bara rena färger
     files = {role: font_file(theme[role], role) for role in FALLBACK}
@@ -180,78 +196,78 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=
     draw.line((24, 62, 776, 62), fill=black, width=3)
     # utan gubbe två breda spalter, med gubbe två smalare och en tredje åt honom
     left, wide, right, narrow, split = (20, 250, 296, 240, 282) if pet else (24, 360, 424, 352, 400)
-    draw.line((split, 74, split, 468), fill=black, width=2)
-    draw.line((24, 260, 536 if pet else 776, 260), fill=black, width=2)
+    draw.line((split, 74, split, 468 + extra), fill=black, width=2)
+    draw.line((24, 260 + half, 536 if pet else 776, 260 + half), fill=black, width=2)
     if pet:
-        draw.line((548, 74, 548, 468), fill=black, width=2)
-        draw_pet(draw, pet, screen, font)
+        draw.line((548, 74, 548, 468 + extra), fill=black, width=2)
+        draw_pet(draw, pet, screen, font, extra)
 
     # Laddpriset
     text(left, 72, price["title"], "heading", 20, color["rubriker"], wide)
     if "error" in price:
-        text(left, 120, price["error"], "body", 20, black, wide)
+        text(left, 120 + pad, price["error"], "body", 20, black, wide)
     else:
-        text(left, 104, f"{number(price['kr'], 2)} kr", "heading", 64, color["pris"], wide)
-        text(left, 188, price["name"], "body", 24, black, wide)
+        text(left, 104 + pad, f"{number(price['kr'], 2)} kr", "heading", 64, color["pris"], wide)
+        text(left, 188 + pad, price["name"], "body", 24, black, wide)
         if price["stale"]:
-            text(left, 232, price["stale"], "body", 16, black, wide)
+            text(left, 232 + pad, price["stale"], "body", 16, black, wide)
 
     # Vädret
     title = f"Vädret i {weather['place']}" if weather.get("place") else "Vädret"
     text(right, 72, title, "heading", 20, color["rubriker"], narrow)
     if "error" in weather:
-        text(right, 120, weather["error"], "body", 20, black, narrow)
+        text(right, 120 + pad, weather["error"], "body", 20, black, narrow)
     else:
-        text(right, 104, f"{number(weather['temp'])}°", "heading", 64, color["vader"], 96 if pet else 150)
-        text(right + (104 if pet else 166), 112, f"{number(weather['low'])}° till {number(weather['high'])}°", "body", 20, black, 136 if pet else 186)
-        text(right + (104 if pet else 166), 142, f"{number(weather['wind'])} m/s", "body", 20, black, 136 if pet else 186)
-        text(right + (104 if pet else 166), 172, f"{number(weather['rain'], 1)} mm", "body", 20, black, 136 if pet else 186)
-        text(right, 196, weather["text"], "body", 24, black, narrow)
+        text(right, 104 + pad, f"{number(weather['temp'])}°", "heading", 64, color["vader"], 96 if pet else 150)
+        text(right + (104 if pet else 166), 112 + pad, f"{number(weather['low'])}° till {number(weather['high'])}°", "body", 20, black, 136 if pet else 186)
+        text(right + (104 if pet else 166), 142 + pad, f"{number(weather['wind'])} m/s", "body", 20, black, 136 if pet else 186)
+        text(right + (104 if pet else 166), 172 + pad, f"{number(weather['rain'], 1)} mm", "body", 20, black, 136 if pet else 186)
+        text(right, 196 + pad, weather["text"], "body", 24, black, narrow)
         if weather["stale"]:
-            text(right, 232, weather["stale"], "body", 16, black, narrow)
+            text(right, 232 + pad, weather["stale"], "body", 16, black, narrow)
 
     # Träningen
-    text(left, 268, "Träning", "heading", 20, color["rubriker"], wide)
+    text(left, 268 + half, "Träning", "heading", 20, color["rubriker"], wide)
     if "error" in training:
-        text(left, 304, training["error"], "body", 20, black, wide)
+        text(left, 304 + half, training["error"], "body", 20, black, wide)
     else:
         last = training["last"]
         if last:
-            text(left, 296, last["name"], "body", 22, black, wide)
+            text(left, 296 + half, last["name"], "body", 22, black, wide)
             details = last["details"]
             if pet:  # smalare spalt: kortare datum, så att resten får plats
                 details = re.sub(r"^\d{4}-(\d\d)-(\d\d)", r"\2/\1", details)
-            text(left, 324, details, "body", 18, black, wide)
+            text(left, 324 + half, details, "body", 18, black, wide)
         else:
-            text(left, 296, training["note"], "body", 18, black, wide)
+            text(left, 296 + half, training["note"], "body", 18, black, wide)
         form = training["form"]
         if form:
-            text(left, 356, f"Fitness {number(form['fitness'])}   Fatigue {number(form['fatigue'])}",
+            text(left, 356 + half, f"Fitness {number(form['fitness'])}   Fatigue {number(form['fatigue'])}",
                  "body", 20, black, wide)
-            text(left, 384, f"Form {form['label']}", "body", 20, black, wide)
-            bottom = 454 if training["stale"] else 466  # längst ner i rutan
+            text(left, 384 + half, f"Form {form['label']}", "body", 20, black, wide)
+            bottom = (454 if training["stale"] else 466) + extra  # längst ner i rutan
             box = (left, bottom - 40, left + wide - 8, bottom)
             middle = (box[0] + box[2]) // 2
             name = chosen.get(form["key"])
             if name not in surfaces(screen):
                 name = "black"
             area(draw, box, name)
-            if name in MIXES:  # vit platta så att namnet går att läsa på mönstret
+            if name in PATTERNS:  # vit platta så att namnet går att läsa på mönstret
                 draw.rectangle((middle - 90, bottom - 36, middle + 90, bottom - 4), fill=RGB["white"])
-            ink = black if name in MIXES or name in ("white", "yellow", "green") else RGB["white"]
+            ink = black if name in PATTERNS or name in ("white", "yellow", "green") else RGB["white"]
             zone = font("heading", 24)
             draw.text((middle - draw.textlength(form["zone"], font=zone) / 2, bottom - 34), form["zone"],
                       font=zone, fill=ink)
         if training["stale"]:
-            text(left, 458, training["stale"], "body", 14, black, wide)
+            text(left, 458 + extra, training["stale"], "body", 14, black, wide)
 
     # Kalendern
-    text(right, 268, "Idag", "heading", 20, color["rubriker"], narrow)
+    text(right, 268 + half, "Idag", "heading", 20, color["rubriker"], narrow)
     if "error" in agenda:
-        text(right, 304, agenda["error"], "body", 20, black, narrow)
+        text(right, 304 + half, agenda["error"], "body", 20, black, narrow)
     else:
         today, tomorrow = agenda["events"], agenda["tomorrow"]
-        slots = 5  # rader som ryms i rutan
+        slots = 5 + half // 30  # rader som ryms i rutan
         rows = list(today[:slots])
         if len(today) > slots:
             rows = today[:slots - 1] + [f"+ {len(today) - slots + 1} till idag"]
@@ -260,7 +276,7 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=
         room = slots - len(rows)
         if tomorrow and room >= 2:
             rows += ["Imorgon"] + tomorrow[:room - 1]
-        y = 298
+        y = 298 + half
         for row in rows:
             if isinstance(row, str):
                 kind = "heading" if row == "Imorgon" else "body"
@@ -273,7 +289,7 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=
                 text(right + 86, y, row["title"], "body", 20, black, narrow - 86)
             y += 30
         if agenda["note"]:
-            text(right, 458, agenda["note"], "body", 14, black, narrow)
+            text(right, 458 + extra, agenda["note"], "body", 14, black, narrow)
     return image
 
 
@@ -283,8 +299,8 @@ def gather(config):
             calendars.today(config), sources.theme(config), petview.view(config))
 
 
-def png(config, screen):
-    image = draw_dashboard(config, screen, *gather(config))
+def png(config, screen, size=SIZE):
+    image = draw_dashboard(config, screen, *gather(config), size=size)
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     buffer.seek(0)
