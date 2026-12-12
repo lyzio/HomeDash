@@ -17,7 +17,6 @@ p{margin:6px 0}
 .transition{background:#ffd23f}.fresh{background:#5aa9ff}.grey{background:#b8c0c8}.optimal{background:#4cd97b}.risk{background:#ff6b6b}
 .event{display:flex;gap:12px;align-items:baseline;border-left:6px solid;padding-left:10px;margin:10px 0}
 .event b{min-width:4em}.past{opacity:.5}
-footer{display:flex;justify-content:space-between;font-size:13px;opacity:.7}
 @media (max-width:640px){main{grid-template-columns:1fr}}
 </style>
 {% endblock %}
@@ -57,7 +56,6 @@ footer{display:flex;justify-content:space-between;font-size:13px;opacity:.7}
   {% endif %}
 </section>
 </main>
-<footer><span>Väder: SMHI</span><a href="{{ url_for('admin') }}">Admin</a></footer>
 <script>
 const clock = () => document.getElementById('clock').textContent =
   new Date().toLocaleTimeString('sv-SE', {hour: '2-digit', minute: '2-digit'});

@@ -108,22 +108,22 @@ input[type=url]{max-width:100%!important}
   </div>
   <div class="cards">
   <div>
-  <h3>Lägg till iCal-länk (Google)</h3>
+  <h3>Lägg till .ics-länk (iCal)</h3>
   <form method="post" action="{{ url_for('add_calendar') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="ics">
     <label>Namn<br><input name="name" required></label>
-    <label>Hemlig adress i iCal-format<br><input type="password" name="url" required autocomplete="off"></label>
+    <label>Adress till .ics-filen (i Google: den hemliga adressen i iCal-format)<br><input type="password" name="url" required autocomplete="off"></label>
     {{ color_selects({}) }}
     <button>Lägg till</button>
   </form>
 
   </div>
   <div>
-  <h3>Lägg till CalDAV (Soverin)</h3>
+  <h3>Lägg till CalDAV</h3>
   <form method="post" action="{{ url_for('add_calendar') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="caldav">
     <label>Namn<br><input name="name" required></label>
-    <label>Serveradress (kontrollera i ditt konto)<br><input type="url" name="url" value="https://caldav.soverin.net" required></label>
+    <label>Serveradress<br><input type="url" name="url" value="https://caldav.soverin.net" required></label>
     <label>Användarnamn<br><input name="user" required autocomplete="off"></label>
     <label>Lösenord<br><input type="password" name="password" required autocomplete="new-password"></label>
     {{ color_selects({}) }}

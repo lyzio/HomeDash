@@ -135,6 +135,12 @@ assert training.zone(-31)[0] == "risk" and training.zone(21)[0] == "transition" 
 assert not calendars.same_site("https://caldav.example.net", "https://ond.example.org")
 assert not calendars.same_site("https://caldav.example.net", "http://caldav.example.net")
 
+# Bakgrundshämtningen sparar allt utan att någon sida öppnas
+for f in tmp.glob("cache_*.json"): f.unlink()
+A.refresh()
+names = {f.name.split("_")[1].split(".")[0] for f in tmp.glob("cache_*.json")}
+assert {"price", "weather", "theme", "training", "cal"} <= names, names
+
 # Nätet nere: kalender och träning finns kvar
 requests.get, requests.request = offline, offline
 sources._retry_after.clear()

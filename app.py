@@ -2,6 +2,7 @@
 import os
 import re
 import secrets
+import threading
 import time
 from functools import wraps
 
@@ -271,5 +272,23 @@ def update():
     return redirect(url_for("admin"))
 
 
+def refresh():
+    """Hämtar allt som hunnit bli gammalt, så att det finns sparat även om ingen tittar."""
+    config = store.load()
+    for source in (sources.price, sources.weather, sources.theme, training.summary,
+                   calendars.today):
+        try:
+            source(config)
+        except Exception:  # en trasig källa får inte stoppa de andra
+            app.logger.exception("Kunde inte hämta i bakgrunden")
+
+
+def refresh_forever():
+    while True:
+        refresh()
+        time.sleep(60)  # hur ofta varje källa verkligen hämtas styrs av dess cache
+
+
 if __name__ == "__main__":
+    threading.Thread(target=refresh_forever, daemon=True).start()
     app.run(host="0.0.0.0", port=int(os.environ.get("HOMEDASH_PORT", "8080")), threaded=True)
