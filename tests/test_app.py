@@ -69,7 +69,8 @@ week_ago = (now - timedelta(days=7)).strftime("%Y%m%d")
 google = ics(f"DTSTART;TZID=Europe/Stockholm:{week_ago}T180000\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Veckoträning",
              f"DTSTART;VALUE=DATE:{today}\r\nSUMMARY:Heldagsgrej",
              f"DTSTART;VALUE=DATE:{yesterday}\r\nDTEND;VALUE=DATE:{today}\r\nSUMMARY:Igårgrej")
-soverin = ics(f"DTSTART;TZID=Europe/Stockholm:{today}T090000\r\nDTEND;TZID=Europe/Stockholm:{today}T100000\r\nSUMMARY:Tandläkare")
+soverin = ics(f"DTSTART;TZID=Europe/Stockholm:{(now + timedelta(days=1)).strftime('%Y%m%d')}T110000\r\nDTEND;TZID=Europe/Stockholm:{(now + timedelta(days=1)).strftime('%Y%m%d')}T120000\r\nSUMMARY:Morgondagsmöte",
+              f"DTSTART;TZID=Europe/Stockholm:{today}T090000\r\nDTEND;TZID=Europe/Stockholm:{today}T100000\r\nSUMMARY:Tandläkare")
 
 class T:
     def __init__(s, text="", code=207): s.text, s.content, s.status_code, s.headers = text, text.encode(), code, {}
@@ -107,11 +108,28 @@ c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/da
 c.post("/admin/kalender", data={"csrf": t, "kind": "ics", "name": "Google", "url": "https://cal.example/hemlig.ics", "color_inky6": "blue"})
 c.post("/admin/kalender", data={"csrf": t, "kind": "caldav", "name": "Soverin", "url": "https://caldav.example.net", "user": "u", "password": "hemligt-losen", "color_inky6": "red"})
 page = c.get("/").text
-for word in ("Distanspass", "1 h 30 min", "42,0 km", "-20 %", "Optimal", "Tandläkare", "Veckoträning", "Heldagsgrej"):
+# Fasta klockslag, så att testet inte beror på när det körs
+real_now = sources.now
+sources.now = lambda: real_now().replace(hour=8, minute=0)
+page = c.get("/").text
+for word in ("Distanspass", "1 h 30 min", "42,0 km", "-20 %", "Optimal", "Tandläkare", "Veckoträning", "Heldagsgrej", "Morgondagsmöte", "Imorgon"):
     assert word in page, word
 assert "Igårgrej" not in page
+sources.now = lambda: real_now().replace(hour=12, minute=0)
+later = c.get("/").text
+assert "Tandläkare" not in later and "Heldagsgrej" in later
+sources.now = lambda: real_now().replace(hour=8, minute=0)
 admin = c.get("/admin").text
 assert "/bild.png" in admin and "/bild.png" not in page
+pathlib.Path(tempfile.gettempdir(), "admin.html").write_text(admin)
+from html.parser import HTMLParser
+class Fields(HTMLParser):
+    names = set()
+    def handle_starttag(s, tag, attrs):
+        a = dict(attrs)
+        if a.get("form") == "settings" and a.get("name"): s.names.add(a["name"])
+Fields().feed(admin)
+assert {"charge_url", "theme", "price_title", "price_path", "name_path", "intervals_key", "form_mode", "screen", "inky6_pris", "bwr_risk"} <= Fields.names, Fields.names
 pathlib.Path(tempfile.gettempdir(), "homedash.html").write_text(page)
 for secret in ("nyckel123", "hemlig.ics", "hemligt-losen"):
     assert secret not in admin, secret
@@ -120,11 +138,41 @@ for screen in render.SCREENS:
     r = c.get("/bild.png?skarm=" + screen); assert r.status_code == 200
     (tmp / f"{screen}.png").write_bytes(r.data)
     pathlib.Path(f"{tempfile.gettempdir()}/homedash-{screen}.png").write_bytes(r.data)
+# Alla färger ska gå att välja: rena för allt, blandningar för ytorna
+assert "orange" in render.mixes("inky6") and render.mixes("bwr") == ["pattern", "pink"]
+ident = store.load()["calendars"][0]["id"]
+for screen, (_, allowed) in render.SCREENS.items():
+    for colour in render.surfaces(screen):
+        data = {"csrf": t, "charge_url": "https://elpris.example/data", "theme": "T-0003", "screen": screen}
+        data.update({f"{screen}_{part}": colour for part in render.PARTS})
+        c.post("/admin/spara", data=data)
+        saved = store.load()["colors"][screen]
+        assert all(saved[z] == colour for z in render.ZONES), saved
+        assert (saved["pris"] == colour) == (colour in allowed) or colour in render.MIXES, saved
+        assert saved["pris"] in allowed, saved
+        c.post(f"/admin/kalender/{ident}", data={"csrf": t, f"color_{screen}": colour})
+        assert store.load()["calendars"][0]["colors"][screen] == colour
+        for key in ("grey", "optimal"):
+            sample = {"last": None, "note": "-", "stale": None,
+                      "form": {"fitness": 50.0, "fatigue": 50.0, "label": "0", "key": key, "zone": "Zon"}}
+            image = render.draw_dashboard(store.load(), screen, sources.price(store.load()), sources.weather(store.load()),
+                                          sample, calendars.today(store.load()), sources.theme(store.load()))
+            used = {col for _, col in image.getcolors(100)}
+            assert used <= {render.RGB[x] for x in allowed}, used
+            if colour == "orange":
+                image.save(pathlib.Path(tempfile.gettempdir(), "homedash-orange.png"))
+assert "Orange (röd + gul)" in c.get("/admin").text
 c.post("/admin/uppdatera", data={"csrf": t})
 assert (tmp / "update-request").exists()
 assert training.zone(-31)[0] == "risk" and training.zone(21)[0] == "transition" and training.zone(0)[0] == "grey"
 assert not calendars.same_site("https://caldav.example.net", "https://ond.example.org")
 assert not calendars.same_site("https://caldav.example.net", "http://caldav.example.net")
+
+# Bakgrundshämtningen sparar allt utan att någon sida öppnas
+for f in tmp.glob("cache_*.json"): f.unlink()
+A.refresh()
+names = {f.name.split("_")[1].split(".")[0] for f in tmp.glob("cache_*.json")}
+assert {"price", "weather", "theme", "training", "cal"} <= names, names
 
 # Nätet nere: kalender och träning finns kvar
 requests.get, requests.request = offline, offline

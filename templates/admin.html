@@ -1,7 +1,38 @@
 {% extends "base.html" %}
+{% block head %}
+<style>
+body{max-width:1100px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;position:sticky;top:0;background:{{ theme.bg }};padding:8px 0}
+nav button{background:{{ theme.panel }};color:{{ theme.text }};padding:10px 18px}
+nav button[aria-selected=true]{background:{{ theme.primary }};color:#000;font-weight:700}
+section{padding:8px 24px 20px}
+input:not([type=checkbox]):not([type=hidden]),select{width:100%;max-width:520px}
+input[type=url]{max-width:100%!important}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+</style>
+{% endblock %}
 {% block content %}
+{% macro color_selects(chosen, mixes) %}
+  {% for key, value in screens.items() %}
+  <label>Färg, {{ value[0] }}<br><select name="color_{{ key }}">
+    {% for c in value[1] + mixes[key] %}<option value="{{ c }}" {{ "selected" if chosen.get(key) == c }}>{{ names[c] }}</option>{% endfor %}
+  </select></label>
+  {% endfor %}
+{% endmacro %}
 <h1>Admin</h1>
 <p><a href="{{ url_for('index') }}">Till dashboarden</a></p>
+<form id="settings" method="post" action="{{ url_for('save_settings') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+</form>
+<nav role="tablist">
+  <button type="button" role="tab" data-tab="allmant">Allmänt</button>
+  <button type="button" role="tab" data-tab="laddning">Laddning</button>
+  <button type="button" role="tab" data-tab="traning">Träning</button>
+  <button type="button" role="tab" data-tab="kalendrar">Kalendrar</button>
+  <button type="button" role="tab" data-tab="eink">E-ink</button>
+  <button type="button" role="tab" data-tab="uppdatering">Uppdatering</button>
+</nav>
+<div data-panel="allmant">
 <section>
   <h2>Ort</h2>
   <p>Nu: {{ config.place.name if config.place else "ingen vald" }}</p>
@@ -22,65 +53,46 @@
   {% endif %}
 </section>
 <section>
-  <h2>Så ser e-ink ut</h2>
-  <p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>
-  <img src="{{ url_for('image', skarm=preview) }}" width="800" height="480" alt="Förhandsvisning av e-ink">
+<h2>Tema</h2>
+    <label>Temanummer<br><input form="settings" name="theme" value="{{ config.theme }}" pattern="[Tt]-[0-9]{4}" required></label>
+<p><button form="settings">Spara</button></p>
 </section>
-<form method="post" action="{{ url_for('save_settings') }}">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <section>
-    <h2>Källor och tema</h2>
-    <label>Länk för laddning<br><input type="url" name="charge_url" value="{{ config.charge_url }}"></label>
-    <label>Temanummer<br><input name="theme" value="{{ config.theme }}" pattern="[Tt]-[0-9]{4}" required></label>
-  </section>
-  <section>
-    <h2>Prisrutan</h2>
-    <label>Rubrik<br><input name="price_title" value="{{ config.price_title }}" maxlength="60"></label>
+</div>
+<div data-panel="laddning">
+<section>
+    <h2>Laddning</h2>
+    <label>Länk för laddning<br><input form="settings" type="url" name="charge_url" value="{{ config.charge_url }}"></label>
+    <label>Rubrik<br><input form="settings" name="price_title" value="{{ config.price_title }}" maxlength="60"></label>
     {% if fields.price_path %}
       {% for field, label in [("price_path", "Priset hämtas från"), ("name_path", "Namnet hämtas från")] %}
-      <label>{{ label }}<br><select name="{{ field }}">
+      <label>{{ label }}<br><select form="settings" name="{{ field }}">
         {% if config[field] not in fields[field] | map("first") %}<option value="{{ config[field] }}" selected>{{ config[field] }} (saknas i svaret)</option>{% endif %}
         {% for path, value in fields[field] %}<option value="{{ path }}" {{ "selected" if path == config[field] }}>{{ path }} = {{ value }}</option>{% endfor %}
       </select></label>
       {% endfor %}
     {% else %}<p>Spara en laddlänk först, så kan du välja fält här.</p>{% endif %}
-  </section>
-  <section>
+  
+<p><button form="settings">Spara</button></p>
+</section>
+</div>
+<div data-panel="traning">
+<section>
     <h2>Träning (Intervals)</h2>
     <label>API-nyckel ({{ "sparad" if config.intervals_key else "saknas" }})<br>
-      <input type="password" name="intervals_key" autocomplete="new-password" placeholder="Lämna tomt för att behålla"></label>
-    {% if config.intervals_key %}<label><input type="checkbox" name="remove_key" value="1"> Ta bort nyckeln</label>{% endif %}
-    <label>Visa form som (välj samma som i Intervals)<br><select name="form_mode">
+      <input form="settings" type="password" name="intervals_key" autocomplete="new-password" placeholder="Lämna tomt för att behålla"></label>
+    {% if config.intervals_key %}<label><input form="settings" type="checkbox" name="remove_key" value="1"> Ta bort nyckeln</label>{% endif %}
+    <label>Visa form som (välj samma som i Intervals)<br><select form="settings" name="form_mode">
       <option value="percent" {{ "selected" if config.form_mode == "percent" }}>Procent av fitness</option>
       <option value="absolute" {{ "selected" if config.form_mode == "absolute" }}>Absolut värde</option>
     </select></label>
-  </section>
-  <section>
-    <h2>Färger på e-ink</h2>
-    <label>Skärm<br><select name="screen">
-      {% for key, value in screens.items() %}<option value="{{ key }}" {{ "selected" if key == config.screen }}>{{ value[0] }}</option>{% endfor %}
-    </select></label>
-    {% for key, value in screens.items() %}
-    <div data-screen="{{ key }}">
-      {% for part, label in parts.items() %}
-      <label>{{ label }}<br><select name="{{ key }}_{{ part }}">
-        {% for c in value[1] %}<option value="{{ c }}" {{ "selected" if config.colors[key][part] == c }}>{{ names[c] }}</option>{% endfor %}
-      </select></label>
-      {% endfor %}
-    </div>
-    {% endfor %}
-  </section>
-  <button>Spara</button>
-</form>
-{% macro color_selects(chosen) %}
-  {% for key, value in screens.items() %}
-  <label>Färg, {{ value[0] }}<br><select name="color_{{ key }}">
-    {% for c in value[1] %}<option value="{{ c }}" {{ "selected" if chosen.get(key) == c }}>{{ names[c] }}</option>{% endfor %}
-  </select></label>
-  {% endfor %}
-{% endmacro %}
+  
+<p><button form="settings">Spara</button></p>
+</section>
+</div>
+<div data-panel="kalendrar">
 <section>
   <h2>Kalendrar</h2>
+  <div class="cards">
   {% for cal in config.calendars %}
   <form method="post" action="{{ url_for('change_calendar', ident=cal.id) }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -88,31 +100,64 @@
     {% for part in cal.get("parts", []) %}
     <label><input type="checkbox" name="show_{{ loop.index0 }}" value="1" {{ "checked" if part.show }}> {{ part.name }}</label>
     {% endfor %}
-    {{ color_selects(cal.colors) }}
+    {{ color_selects(cal.colors, mixes) }}
     <button>Spara</button> <button name="remove" value="1">Ta bort</button>
   </form>
   {% endfor %}
 
-  <h3>Lägg till iCal-länk (Google)</h3>
+  </div>
+  <div class="cards">
+  <div>
+  <h3>Lägg till .ics-länk (iCal)</h3>
   <form method="post" action="{{ url_for('add_calendar') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="ics">
     <label>Namn<br><input name="name" required></label>
-    <label>Hemlig adress i iCal-format<br><input type="password" name="url" required autocomplete="off"></label>
-    {{ color_selects({}) }}
+    <label>Adress till .ics-filen (i Google: den hemliga adressen i iCal-format)<br><input type="password" name="url" required autocomplete="off"></label>
+    {{ color_selects({}, mixes) }}
     <button>Lägg till</button>
   </form>
 
-  <h3>Lägg till CalDAV (Soverin)</h3>
+  </div>
+  <div>
+  <h3>Lägg till CalDAV</h3>
   <form method="post" action="{{ url_for('add_calendar') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="caldav">
     <label>Namn<br><input name="name" required></label>
-    <label>Serveradress (kontrollera i ditt konto)<br><input type="url" name="url" value="https://caldav.soverin.net" required></label>
+    <label>Serveradress<br><input type="url" name="url" value="https://caldav.soverin.net" required></label>
     <label>Användarnamn<br><input name="user" required autocomplete="off"></label>
     <label>Lösenord<br><input type="password" name="password" required autocomplete="new-password"></label>
-    {{ color_selects({}) }}
+    {{ color_selects({}, mixes) }}
     <button>Lägg till</button>
   </form>
+  </div>
+  </div>
 </section>
+</div>
+<div data-panel="eink">
+<section>
+  <h2>Så ser e-ink ut</h2>
+  <p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>
+  <img src="{{ url_for('image', skarm=preview) }}" width="800" height="480" alt="Förhandsvisning av e-ink">
+</section>
+<section>
+    <h2>Färger på e-ink</h2>
+    <label>Skärm<br><select form="settings" name="screen">
+      {% for key, value in screens.items() %}<option value="{{ key }}" {{ "selected" if key == config.screen }}>{{ value[0] }}</option>{% endfor %}
+    </select></label>
+    {% for key, value in screens.items() %}
+    <div data-screen="{{ key }}">
+      {% for part, label in parts.items() %}
+      <label>{{ label }}<br><select form="settings" name="{{ key }}_{{ part }}">
+        {% for c in value[1] + (mixes[key] if part in zones else []) %}<option value="{{ c }}" {{ "selected" if config.colors[key][part] == c }}>{{ names[c] }}</option>{% endfor %}
+      </select></label>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  
+<p><button form="settings">Spara</button></p>
+</section>
+</div>
+<div data-panel="uppdatering">
 <section>
   <h2>Uppdatering</h2>
   <p>Din version: {{ update.installed or "okänd" }}. Senaste: {{ update.latest or "kunde inte kontrolleras" }}.</p>
@@ -123,10 +168,26 @@
   </form>
   {% endif %}
 </section>
+</div>
 <form method="post" action="{{ url_for('logout') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}"><p><button>Logga ut</button></p>
 </form>
 <script>
+const tabs = [...document.querySelectorAll('[data-tab]')];
+const remember = name => { try { sessionStorage.setItem('flik', name); } catch (e) {} };
+function open(name) {
+  if (!tabs.some(t => t.dataset.tab === name)) name = tabs[0].dataset.tab;
+  tabs.forEach(t => t.setAttribute('aria-selected', t.dataset.tab === name));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== name);
+  remember(name);
+}
+tabs.forEach(t => t.addEventListener('click', () => open(t.dataset.tab)));
+let last = null;
+try { last = sessionStorage.getItem('flik'); } catch (e) {}
+open(last);
+// ett felaktigt fält i en dold flik ska visas, annars händer inget när man sparar
+document.addEventListener('invalid', e => open(e.target.closest('[data-panel]').dataset.panel), true);
+
 const screenSelect = document.querySelector('select[name=screen]');
 const show = () => document.querySelectorAll('[data-screen]').forEach(
   d => d.hidden = d.dataset.screen !== screenSelect.value);

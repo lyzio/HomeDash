@@ -8,7 +8,10 @@ Ladda ner `.deb`-filen från senaste releasen till din Pi och kör:
 
     sudo apt install ./homedash_*_all.deb
 
-Öppna `http://<din-pi>`, gå till **Admin** och välj pinkod direkt.
+Öppna `http://<din-pi>`, gå till `/admin` och välj pinkod direkt.
+
+Admin finns på `http://<din-pi>/admin`. Data hämtas i bakgrunden: laddpris och kalender var 10:e minut,
+träning var 15:e, väder var 30:e och tema varje timme.
 
 ## Uppdatera
 

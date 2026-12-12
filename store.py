@@ -1,6 +1,7 @@
 """Inställningar och cache som JSON-filer bredvid programmet."""
 import json
 import os
+import tempfile
 import threading
 from pathlib import Path
 
@@ -24,9 +25,9 @@ DEFAULTS = {
     "calendars": [],
     "colors": {
         "inky6": {"rubriker": "blue", "pris": "green", "vader": "black", "transition": "yellow",
-                  "fresh": "blue", "grey": "black", "optimal": "green", "risk": "red"},
+                  "fresh": "blue", "grey": "pattern", "optimal": "green", "risk": "red"},
         "bwr": {"rubriker": "red", "pris": "black", "vader": "black", "transition": "black",
-                "fresh": "black", "grey": "black", "optimal": "black", "risk": "red"},
+                "fresh": "black", "grey": "pattern", "optimal": "black", "risk": "red"},
     },
 }
 
@@ -41,8 +42,7 @@ def read_json(path, default=None):
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")  # skapas med 0600
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(value, f, ensure_ascii=False, indent=2)
     os.replace(tmp, path)

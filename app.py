@@ -2,6 +2,7 @@
 import os
 import re
 import secrets
+import threading
 import time
 from functools import wraps
 
@@ -54,7 +55,9 @@ def logged_in(view):
     return wrapper
 
 
-WEB_MARKS = {"red": "#ff6b6b", "yellow": "#ffd23f", "green": "#4cd97b", "blue": "#5aa9ff"}
+WEB_MARKS = {"red": "#ff6b6b", "yellow": "#ffd23f", "green": "#4cd97b", "blue": "#5aa9ff",
+             "white": "#ffffff", "black": "#8d9aa5", "pattern": "#b8c0c8", "orange": "#ff9d42",
+             "purple": "#b57bff", "turquoise": "#3fd0c9", "lightblue": "#a9d4ff", "pink": "#ff9ec4"}
 
 
 @app.get("/")
@@ -137,7 +140,9 @@ def admin():
                            preview=request.args.get("skarm") if request.args.get("skarm")
                            in render.SCREENS else config["screen"],
                            screens=render.SCREENS, parts=render.PARTS,
-                           names=render.COLOR_NAMES)
+                           names=render.COLOR_NAMES,
+                           mixes={k: render.mixes(k) for k in render.SCREENS},
+                           zones=render.ZONES)
 
 
 @app.post("/admin/ort")
@@ -192,7 +197,7 @@ def save_settings():
         for key, (_, allowed) in render.SCREENS.items():
             for part in render.PARTS:
                 chosen = request.form.get(f"{key}_{part}")
-                if chosen in allowed:
+                if chosen in (render.surfaces(key) if part in render.ZONES else allowed):
                     config["colors"].setdefault(key, {})[part] = chosen
         store.save(config)
     flash("Sparat.")
@@ -201,9 +206,9 @@ def save_settings():
 
 def calendar_colors(form):
     colors = {}
-    for key, (_, allowed) in render.SCREENS.items():
+    for key in render.SCREENS:
         chosen = form.get(f"color_{key}")
-        colors[key] = chosen if chosen in allowed else "black"
+        colors[key] = chosen if chosen in render.surfaces(key) else "black"
     return colors
 
 
@@ -271,5 +276,23 @@ def update():
     return redirect(url_for("admin"))
 
 
+def refresh():
+    """Hämtar allt som hunnit bli gammalt, så att det finns sparat även om ingen tittar."""
+    config = store.load()
+    for source in (sources.price, sources.weather, sources.theme, training.summary,
+                   calendars.today):
+        try:
+            source(config)
+        except Exception:  # en trasig källa får inte stoppa de andra
+            app.logger.exception("Kunde inte hämta i bakgrunden")
+
+
+def refresh_forever():
+    while True:
+        refresh()
+        time.sleep(60)  # hur ofta varje källa verkligen hämtas styrs av dess cache
+
+
 if __name__ == "__main__":
+    threading.Thread(target=refresh_forever, daemon=True).start()
     app.run(host="0.0.0.0", port=int(os.environ.get("HOMEDASH_PORT", "8080")), threaded=True)

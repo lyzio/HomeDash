@@ -111,8 +111,8 @@ def local(value):
     return value.astimezone(sources.TZ)
 
 
-def events_today(text, moment):
-    start = moment.replace(hour=0, minute=0, second=0, microsecond=0)
+def events_on(text, start):
+    """Händelser det dygn som börjar vid start."""
     end = start + timedelta(days=1)
     calendar = icalendar.Calendar.from_ical(text)
     for event in recurring_ical_events.of(calendar).between(start, end):
@@ -124,7 +124,7 @@ def events_today(text, moment):
         if not isinstance(begins, datetime):
             last = ends if isinstance(ends, date) else begins + timedelta(days=1)
             if begins <= start.date() < max(last, begins + timedelta(days=1)):
-                yield {"sort": (0, ""), "time": "Heldag", "title": title, "past": False}
+                yield {"sort": (0, ""), "time": "Heldag", "title": title, "end": None}
             continue
         begins = local(begins)
         ends = local(ends) if ends else begins + (event["DURATION"].dt if "DURATION" in event
@@ -132,14 +132,16 @@ def events_today(text, moment):
         if begins < end and (ends > start or begins >= start):
             label = f"{begins:%H:%M}" if begins >= start else "pågår"
             yield {"sort": (1, begins.isoformat()), "time": label, "title": title,
-                   "past": ends < moment}
+                   "end": ends}
 
 
 def today(config):
     if not config["calendars"]:
         return {"error": "Ingen kalender inlagd"}
     moment = sources.now()
-    events, notes = [], []
+    start = moment.replace(hour=0, minute=0, second=0, microsecond=0)
+    days = {"events": start, "tomorrow": start + timedelta(days=1)}
+    result, notes = {"events": [], "tomorrow": []}, []
     for entry in config["calendars"]:
         if entry["kind"] == "ics":
             key, fetch = entry["url"], lambda e=entry: fetch_ics(e["url"])
@@ -156,9 +158,17 @@ def today(config):
             notes.append(f"{entry['name']}: {old.lower()}")
         for text in texts:
             try:
-                for event in events_today(text, moment):
-                    events.append({**event, "calendar": entry["name"], "colors": entry["colors"]})
+                for name, day in days.items():
+                    for event in events_on(text, day):
+                        ends = event.pop("end")
+                        if ends and ends <= moment:
+                            continue  # det som redan varit visas inte
+                        event["until"] = int(ends.timestamp()) if ends else None
+                        result[name].append(
+                            {**event, "calendar": entry["name"], "colors": entry["colors"]})
             except (KeyError, TypeError, ValueError):
                 notes.append(f"{entry['name']}: en händelse kunde inte läsas")
-    events.sort(key=lambda e: e["sort"])
-    return {"events": events, "note": ". ".join(dict.fromkeys(notes))}
+    for events in result.values():
+        events.sort(key=lambda e: e["sort"])
+    result["note"] = ". ".join(dict.fromkeys(notes))
+    return result
