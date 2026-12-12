@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<style>
+{% if theme.heading %}@font-face{font-family:t-head;src:url("{{ theme.heading }}")}{% endif %}
+{% if theme.body %}@font-face{font-family:t-body;src:url("{{ theme.body }}")}{% endif %}
+body{background:{{ theme.bg }};color:{{ theme.text }};font:16px/1.6 t-body,system-ui,sans-serif;max-width:800px;margin:0 auto;padding:16px}
+h1,h2{font-family:t-head,system-ui,sans-serif;line-height:1.25}
+a{color:{{ theme.primary }}}
+section{background:{{ theme.panel }};border-radius:8px;padding:4px 16px 16px;margin:16px 0}
+.big{font-size:40px;font-weight:700;margin:0}
+img{width:100%;height:auto;border-radius:4px}
+input,select,button{font:inherit;padding:8px;margin:4px 0;max-width:100%;box-sizing:border-box}
+input[type=url]{width:100%}
+button{background:{{ theme.primary }};color:#000;border:0;border-radius:6px;cursor:pointer}
+label{display:block;margin-top:8px}
+</style>
+</head>
+<body>
+{% for message in get_flashed_messages() %}<section><p>{{ message }}</p></section>{% endfor %}
+{% block content %}{% endblock %}
+</body>
+</html>

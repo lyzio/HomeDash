@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Dashboard</h1>
+<section>
+  <h2>Billigaste laddningen idag</h2>
+  {% if price.error %}<p>{{ price.error }}</p>{% else %}
+  <p class="big">{{ number(price.kr, 2) }} kr</p><p>{{ price.name }}</p>{% endif %}
+</section>
+<section>
+  <h2>Vädret{% if weather.place %} i {{ weather.place }}{% endif %}</h2>
+  {% if weather.error %}<p>{{ weather.error }}</p>{% else %}
+  <p class="big">{{ number(weather.temp) }}°</p>
+  <p>{{ weather.text }}. Resten av dagen {{ number(weather.low) }}° till {{ number(weather.high) }}°.<br>
+  Vind {{ number(weather.wind) }} m/s, nederbörd {{ number(weather.rain, 1) }} mm.</p>{% endif %}
+  <p><small>Väder: SMHI</small></p>
+</section>
+<h2>Så ser e-ink ut</h2>
+<p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>
+<img src="{{ url_for('image', skarm=screen) }}" width="800" height="480" alt="Förhandsvisning av e-ink">
+<p><a href="{{ url_for('admin') }}">Admin</a></p>
+<script>setTimeout(() => location.reload(), 600000);</script>
+{% endblock %}

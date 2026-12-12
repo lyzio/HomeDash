@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Admin</h1>
+<p><a href="{{ url_for('index') }}">Till dashboarden</a></p>
+<section>
+  <h2>Ort</h2>
+  <p>Nu: {{ config.place.name if config.place else "ingen vald" }}</p>
+  <form method="get">
+    <input name="ort" value="{{ query }}" placeholder="Sök ort" required>
+    <button>Sök</button>
+  </form>
+  {% if places is not none %}
+    {% for p in places %}
+    <form method="post" action="{{ url_for('save_place') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="name" value="{{ p.name }}">
+      <input type="hidden" name="lat" value="{{ p.lat }}">
+      <input type="hidden" name="lon" value="{{ p.lon }}">
+      <button>Välj</button> {{ p.name }}, {{ p.area }}
+    </form>
+    {% else %}<p>Ingen träff.</p>{% endfor %}
+  {% endif %}
+</section>
+<form method="post" action="{{ url_for('save_settings') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section>
+    <h2>Källor och tema</h2>
+    <label>Länk för laddning<br><input type="url" name="charge_url" value="{{ config.charge_url }}"></label>
+    <label>Temanummer<br><input name="theme" value="{{ config.theme }}" pattern="[Tt]-[0-9]{4}" required></label>
+  </section>
+  <section>
+    <h2>Färger på e-ink</h2>
+    <label>Skärm<br><select name="screen">
+      {% for key, value in screens.items() %}<option value="{{ key }}" {{ "selected" if key == config.screen }}>{{ value[0] }}</option>{% endfor %}
+    </select></label>
+    {% for key, value in screens.items() %}
+    <div data-screen="{{ key }}">
+      {% for part, label in parts.items() %}
+      <label>{{ label }}<br><select name="{{ key }}_{{ part }}">
+        {% for c in value[1] %}<option value="{{ c }}" {{ "selected" if config.colors[key][part] == c }}>{{ names[c] }}</option>{% endfor %}
+      </select></label>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </section>
+  <button>Spara</button>
+</form>
+<form method="post" action="{{ url_for('logout') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><p><button>Logga ut</button></p>
+</form>
+<script>
+const screenSelect = document.querySelector('select[name=screen]');
+const show = () => document.querySelectorAll('[data-screen]').forEach(
+  d => d.hidden = d.dataset.screen !== screenSelect.value);
+screenSelect.addEventListener('change', show);
+show();
+</script>
+{% endblock %}

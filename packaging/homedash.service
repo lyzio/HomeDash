@@ -1,0 +1,16 @@
+[Unit]
+Description=HomeDash
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=homedash
+StateDirectoryMode=0700
+Environment=HOMEDASH_DATA=/var/lib/homedash
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /usr/lib/homedash/app.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
