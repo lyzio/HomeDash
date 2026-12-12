@@ -1,0 +1,12 @@
+[Unit]
+Description=Uppdaterar HomeDash
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+RuntimeDirectory=homedash-update
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ExecStartPre=/bin/rm -f /var/lib/homedash/update-request
+ExecStart=/usr/bin/homedash-update

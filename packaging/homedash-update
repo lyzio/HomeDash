@@ -9,24 +9,45 @@ import urllib.request
 
 API = "https://api.github.com/repos/lyzio/HomeDash/releases/latest"
 
+STATUS = "/run/homedash-update/status"
+
+
+def report(text):
+    print(text)
+    if os.path.isdir(os.path.dirname(STATUS)):
+        with open(STATUS, "w", encoding="utf-8") as f:
+            f.write(text)
+
+
+def failed(kind, error, trace):
+    report("Uppdateringen misslyckades. Se: journalctl -u homedash-update")
+    sys.__excepthook__(kind, error, trace)
+
+
 if os.geteuid() != 0:
     sys.exit("Kör med sudo: sudo homedash-update")
+sys.excepthook = failed
+report("Uppdaterar ...")
 
 with urllib.request.urlopen(API, timeout=30) as response:
     release = json.load(response)
 asset = next((a for a in release["assets"] if a["name"].endswith(".deb")), None)
 if asset is None:
-    sys.exit("Senaste releasen saknar .deb-paket.")
+    report("Senaste releasen saknar .deb-paket.")
+    sys.exit(1)
 
 installed = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "homedash"],
                            capture_output=True, text=True).stdout
 if release["tag_name"] == "v" + installed:
-    sys.exit(f"Du har redan senaste versionen ({installed}).")
+    report(f"Du har redan senaste versionen ({installed}).")
+    sys.exit(0)
 
 with tempfile.TemporaryDirectory() as folder:
     os.chmod(folder, 0o755)  # apt läser filen som en annan användare
     path = os.path.join(folder, "homedash.deb")
     urllib.request.urlretrieve(asset["browser_download_url"], path)
     os.chmod(path, 0o644)
-    subprocess.run(["apt-get", "install", "-y", path], check=True)
-print("Uppdaterad till", release["tag_name"])
+    subprocess.run(["apt-get", "update"], check=False)  # nya beroenden kan behövas
+    subprocess.run(["apt-get", "install", "-y", path], check=True,
+                   env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
+report("Uppdaterad till " + release["tag_name"])

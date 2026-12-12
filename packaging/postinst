@@ -4,4 +4,6 @@ if [ "$1" = "configure" ] && [ -d /run/systemd/system ]; then
     systemctl daemon-reload
     systemctl enable homedash.service
     systemctl restart homedash.service
+    systemctl enable homedash-update.path
+    systemctl start homedash-update.path
 fi

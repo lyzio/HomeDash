@@ -1,4 +1,5 @@
 """Dashboard del 1: webbsida och adminsida."""
+import os
 import re
 import secrets
 import time
@@ -9,9 +10,12 @@ from flask import (Flask, abort, flash, redirect, render_template, request, send
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import calendars
 import render
 import sources
 import store
+import training
+import updates
 
 MAX_TRIES, LOCK_SECONDS = 5, 300
 failures = {"count": 0, "until": 0.0}
@@ -58,6 +62,7 @@ def index():
         screen = config["screen"]
     return render_template("index.html", price=sources.price(config),
                            weather=sources.weather(config), screen=screen,
+                           training=training.summary(config), agenda=calendars.today(config),
                            screens=render.SCREENS, number=render.number)
 
 
@@ -127,7 +132,7 @@ def admin():
         "name_path": [(p, v) for p, v in values if isinstance(v, str)],
     }
     return render_template("admin.html", config=config, places=places, query=query,
-                           fields=fields,
+                           fields=fields, update=updates.status(),
                            screens=render.SCREENS, parts=render.PARTS,
                            names=render.COLOR_NAMES)
 
@@ -172,6 +177,13 @@ def save_settings():
             chosen = request.form.get(field, "")[:200]
             if chosen:
                 config[field] = chosen
+        key = request.form.get("intervals_key", "").strip()
+        if request.form.get("remove_key"):
+            config["intervals_key"] = ""
+        elif key:
+            config["intervals_key"] = key[:200]
+        if request.form.get("form_mode") in ("percent", "absolute"):
+            config["form_mode"] = request.form["form_mode"]
         if screen in render.SCREENS:
             config["screen"] = screen
         for key, (_, allowed) in render.SCREENS.items():
@@ -184,5 +196,77 @@ def save_settings():
     return redirect(url_for("admin"))
 
 
+def calendar_colors(form):
+    colors = {}
+    for key, (_, allowed) in render.SCREENS.items():
+        chosen = form.get(f"color_{key}")
+        colors[key] = chosen if chosen in allowed else "black"
+    return colors
+
+
+@app.post("/admin/kalender")
+@logged_in
+def add_calendar():
+    kind = request.form.get("kind")
+    name = request.form.get("name", "").strip()[:30]
+    url = request.form.get("url", "").strip()
+    if url.startswith("webcal://"):
+        url = "https://" + url[len("webcal://"):]
+    entry = {"id": secrets.token_hex(4), "kind": kind, "name": name or "Kalender", "url": url,
+             "colors": calendar_colors(request.form)}
+    if kind not in ("ics", "caldav") or not url.startswith("https://"):
+        flash("Kalenderns adress måste börja med https://")
+        return redirect(url_for("admin"))
+    try:
+        if kind == "caldav":
+            entry["user"] = request.form.get("user", "").strip()
+            entry["password"] = request.form.get("password", "")
+            entry["parts"] = calendars.discover(url, entry["user"], entry["password"])
+            if not entry["parts"]:
+                raise ValueError("Inga kalendrar hittades")
+        else:
+            calendars.fetch_ics(url)
+    except (requests.RequestException, ValueError, SyntaxError) as error:
+        # visa inte hela felet, det kan innehålla den hemliga länken
+        code = getattr(getattr(error, "response", None), "status_code", None)
+        reason = f"servern svarade {code}" if code else "fel adress, inloggning eller format"
+        flash(f"Kunde inte läsa kalendern: {reason}.")
+        return redirect(url_for("admin"))
+    with store.LOCK:
+        config = store.load()
+        config["calendars"].append(entry)
+        store.save(config)
+    flash(f"{entry['name']} är tillagd.")
+    return redirect(url_for("admin"))
+
+
+@app.post("/admin/kalender/<ident>")
+@logged_in
+def change_calendar(ident):
+    with store.LOCK:
+        config = store.load()
+        entry = next((c for c in config["calendars"] if c["id"] == ident), None)
+        if entry is None:
+            abort(404)
+        if request.form.get("remove"):
+            config["calendars"].remove(entry)
+            (store.DATA / f"cache_cal_{entry['id']}.json").unlink(missing_ok=True)
+        else:
+            entry["colors"] = calendar_colors(request.form)
+            for number, part in enumerate(entry.get("parts", [])):
+                part["show"] = bool(request.form.get(f"show_{number}"))
+        store.save(config)
+    flash("Sparat.")
+    return redirect(url_for("admin"))
+
+
+@app.post("/admin/uppdatera")
+@logged_in
+def update():
+    updates.request_update()
+    flash("Uppdateringen är startad. Det kan ta några minuter. Ladda om sidan sedan.")
+    return redirect(url_for("admin"))
+
+
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8080, threaded=True)
+    app.run(host="0.0.0.0", port=int(os.environ.get("HOMEDASH_PORT", "8080")), threaded=True)

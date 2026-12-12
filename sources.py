@@ -1,4 +1,5 @@
 """Hämtar laddpris, väder och tema. Sparar senaste svaret om en källa ligger nere."""
+import hashlib
 import re
 import time
 from datetime import datetime
@@ -31,23 +32,27 @@ def now():
     return datetime.now(TZ)
 
 
-def cached(name, key, url, max_age):
+def get_json(url, **kwargs):
+    response = requests.get(url, timeout=8, **kwargs)
+    response.raise_for_status()
+    return response.json()
+
+
+def cached(name, key, fetch, max_age):
     """Ger (data, hämtad_tid, färsk). data är None om inget någonsin hämtats."""
     path = store.DATA / f"cache_{name}.json"
+    key = hashlib.sha256(key.encode()).hexdigest()  # nycklar kan innehålla hemliga länkar
     entry = store.read_json(path)
     if entry and entry.get("key") != key:
         entry = None
-    age = time.time() - entry["time"] if entry else None
-    if entry and age < max_age:
+    if entry and time.time() - entry["time"] < max_age:
         return entry["data"], entry["time"], True
     if time.time() >= _retry_after.get(key, 0):
         try:
-            response = requests.get(url, timeout=8)
-            response.raise_for_status()
-            entry = {"key": key, "time": time.time(), "data": response.json()}
+            entry = {"key": key, "time": time.time(), "data": fetch()}
             store.write_json(path, entry)
             return entry["data"], entry["time"], True
-        except (requests.RequestException, ValueError):
+        except (requests.RequestException, ValueError, SyntaxError):
             _retry_after[key] = time.time() + 60
     if entry:
         return entry["data"], entry["time"], False
@@ -64,7 +69,7 @@ def stamp(fetched, fresh):
 
 def price_data(config):
     url = config["charge_url"]
-    return cached("price", url, url, 600) if url else (None, None, False)
+    return cached("price", url, lambda: get_json(url), 600) if url else (None, None, False)
 
 
 def leaves(data, path=""):
@@ -138,7 +143,7 @@ def weather(config):
     if not place:
         return {"error": "Ingen ort vald"}
     url = SMHI.format(lon=place["lon"], lat=place["lat"])
-    data, fetched, fresh = cached("weather", url, url, 1800)
+    data, fetched, fresh = cached("weather", url, lambda: get_json(url), 1800)
     if data is None:
         return {"error": "Kunde inte hämta vädret", "place": place["name"]}
     try:
@@ -172,7 +177,7 @@ def theme(config):
     }
     number = config["theme"]
     url = THEME_BASE + number
-    data, _, _ = cached("theme", url, url, 3600)
+    data, _, _ = cached("theme", url, lambda: get_json(url), 3600)
     if not isinstance(data, dict):
         return result
     keys = {"background": "bg", "text": "text", "primary": "primary", "Panel": "panel"}

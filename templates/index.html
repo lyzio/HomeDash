@@ -14,6 +14,21 @@
   Vind {{ number(weather.wind) }} m/s, nederbörd {{ number(weather.rain, 1) }} mm.</p>{% endif %}
   <p><small>Väder: SMHI{% if weather.stale %}. {{ weather.stale }}{% endif %}</small></p>
 </section>
+<section>
+  <h2>Träning</h2>
+  {% if training.error %}<p>{{ training.error }}</p>{% else %}
+    {% if training.last %}<p><strong>{{ training.last.name }}</strong><br>{{ training.last.details }}</p>{% else %}<p>{{ training.note }}</p>{% endif %}
+    {% if training.form %}<p>Fitness {{ number(training.form.fitness) }}, fatigue {{ number(training.form.fatigue) }}, form {{ training.form.label }}: <strong>{{ training.form.zone }}</strong></p>{% endif %}
+    {% if training.stale %}<p><small>{{ training.stale }}</small></p>{% endif %}
+  {% endif %}
+</section>
+<section>
+  <h2>Idag</h2>
+  {% if agenda.error %}<p>{{ agenda.error }}</p>{% else %}
+    {% for e in agenda.events %}<p>{{ e.time }} {{ e.title }} <small>({{ e.calendar }})</small></p>{% else %}<p>Inget planerat</p>{% endfor %}
+    {% if agenda.note %}<p><small>{{ agenda.note }}</small></p>{% endif %}
+  {% endif %}
+</section>
 <h2>Så ser e-ink ut</h2>
 <p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>
 <img src="{{ url_for('image', skarm=screen) }}" width="800" height="480" alt="Förhandsvisning av e-ink">

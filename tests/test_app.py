@@ -4,7 +4,7 @@ import store
 from datetime import timedelta, timezone
 tmp = pathlib.Path(tempfile.mkdtemp())
 store.DATA, store.CONFIG = tmp, tmp / "config.json"
-import requests, sources, render, app as A
+import requests, sources, render, training, calendars, app as A
 
 now = sources.now()
 def stamp(h): return (now + timedelta(hours=h)).replace(minute=0).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -13,6 +13,7 @@ fake = {
  "smhi": {"timeSeries": [{"time": stamp(h), "intervalParametersStartTime": stamp(h-1),
           "data": {"air_temperature": -4.4 - h, "wind_speed": 3.9, "precipitation_amount_mean": 0.1, "symbol_code": 26}} for h in range(1, 5)]},
  "brand": {"colors": [{"role": "primary", "hex": "#F53B57"}], "fonts": []},
+ "github": {"tag_name": "v9.9.9"},
  "geo": {"results": [{"name": "Testby", "latitude": 59.0, "longitude": 18.0, "country": "Sverige"}]},
 }
 class R:
@@ -20,8 +21,11 @@ class R:
     def raise_for_status(s): pass
     def json(s): return s.d
 def get(url, **kw):
-    return R(fake[next(k for k in ("elpris", "smhi", "brand", "geo") if (k if k != "geo" else "geocoding") in url)])
+    return R(fake[next(k for k in ("elpris", "smhi", "brand", "geo", "github") if (k if k != "geo" else "geocoding") in url)])
 requests.get = get
+import updates
+(tmp / "VERSION").write_text("0.1.0")
+updates.VERSION = tmp / "VERSION"
 
 c = A.app.test_client()
 def token(path): return re.search(r'name="csrf" value="(\w+)"', c.get(path).text).group(1)
@@ -50,13 +54,83 @@ page = c.get("/").text
 assert "Imorgon" in page and "1,50 kr" in page and "Annan" in page
 
 # Nätet nere: senast hämtade data ska visas med tidpunkt
-def offline(url, **kw): raise requests.ConnectionError
+def offline(*args, **kw): raise requests.ConnectionError
 requests.get = offline
 for f in tmp.glob("cache_*.json"):
     entry = json.loads(f.read_text()); entry["time"] -= 2 * 86400; f.write_text(json.dumps(entry))
 page = c.get("/").text
 assert "1,50 kr" in page and "Snöfall" in page and page.count("Senast hämtat") >= 2, page
 assert c.get("/bild.png").status_code == 200
+# Träning, kalendrar och uppdatering
+today = now.strftime("%Y%m%d")
+yesterday = (now - timedelta(days=1)).strftime("%Y%m%d")
+def ics(*events): return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + "".join(f"BEGIN:VEVENT\r\nUID:{n}\r\n{e}\r\nEND:VEVENT\r\n" for n, e in enumerate(events)) + "END:VCALENDAR\r\n"
+week_ago = (now - timedelta(days=7)).strftime("%Y%m%d")
+google = ics(f"DTSTART;TZID=Europe/Stockholm:{week_ago}T180000\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Veckoträning",
+             f"DTSTART;VALUE=DATE:{today}\r\nSUMMARY:Heldagsgrej",
+             f"DTSTART;VALUE=DATE:{yesterday}\r\nDTEND;VALUE=DATE:{today}\r\nSUMMARY:Igårgrej")
+soverin = ics(f"DTSTART;TZID=Europe/Stockholm:{today}T090000\r\nDTEND;TZID=Europe/Stockholm:{today}T100000\r\nSUMMARY:Tandläkare")
+
+class T:
+    def __init__(s, text="", code=207): s.text, s.content, s.status_code, s.headers = text, text.encode(), code, {}
+    def raise_for_status(s): pass
+    def json(s): return s.data
+
+def get2(url, **kw):
+    if url.endswith("/wellness"):
+        assert kw["auth"] == ("API_KEY", "nyckel123")
+        return R([{"id": str(now.date()), "ctl": 50.0, "atl": 60.0}])
+    if url.endswith("/activities"):
+        return R([{"name": "Distanspass", "type": "Ride", "start_date_local": str(now.date()) + "T07:00:00", "moving_time": 5400, "distance": 42000, "icu_training_load": 80}])
+    if "github" in url: return R({"tag_name": "v9.9.9"})
+    if url.endswith(".ics"): return T(google, 200)
+    return get(url, **kw)
+
+def dav(method, url, **kw):
+    body = kw["data"].decode()
+    start = '<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+    if "current-user-principal" in body:
+        inner = "<d:response><d:propstat><d:prop><d:current-user-principal><d:href>/p/</d:href></d:current-user-principal></d:prop></d:propstat></d:response>"
+    elif "calendar-home-set" in body:
+        inner = "<d:response><d:propstat><d:prop><c:calendar-home-set><d:href>/h/</d:href></c:calendar-home-set></d:prop></d:propstat></d:response>"
+    elif "displayname" in body:
+        inner = "<d:response><d:href>/h/jobb/</d:href><d:propstat><d:prop><d:displayname>Jobb</d:displayname><d:resourcetype><c:calendar/></d:resourcetype></d:prop></d:propstat></d:response>"
+    else:
+        assert method == "REPORT"
+        inner = f"<d:response><d:propstat><d:prop><c:calendar-data>{soverin}</c:calendar-data></d:prop></d:propstat></d:response>"
+    return T(start + inner + "</d:multistatus>")
+
+requests.get, requests.request = get2, dav
+sources._retry_after.clear()
+for f in tmp.glob("cache_*.json"): f.unlink()
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme": "T-0003", "intervals_key": "nyckel123", "form_mode": "percent"})
+c.post("/admin/kalender", data={"csrf": t, "kind": "ics", "name": "Google", "url": "https://cal.example/hemlig.ics", "color_inky6": "blue"})
+c.post("/admin/kalender", data={"csrf": t, "kind": "caldav", "name": "Soverin", "url": "https://caldav.example.net", "user": "u", "password": "hemligt-losen", "color_inky6": "red"})
+page = c.get("/").text
+for word in ("Distanspass", "1 h 30 min", "42,0 km", "-20 %", "Optimal", "Tandläkare", "Veckoträning", "Heldagsgrej"):
+    assert word in page, word
+assert "Igårgrej" not in page
+admin = c.get("/admin").text
+for secret in ("nyckel123", "hemlig.ics", "hemligt-losen"):
+    assert secret not in admin, secret
+assert "Jobb" in admin and "9.9.9" in admin
+for screen in render.SCREENS:
+    r = c.get("/bild.png?skarm=" + screen); assert r.status_code == 200
+    (tmp / f"{screen}.png").write_bytes(r.data)
+    pathlib.Path(f"{tempfile.gettempdir()}/homedash-{screen}.png").write_bytes(r.data)
+c.post("/admin/uppdatera", data={"csrf": t})
+assert (tmp / "update-request").exists()
+assert training.zone(-31)[0] == "risk" and training.zone(21)[0] == "transition" and training.zone(0)[0] == "grey"
+assert not calendars.same_site("https://caldav.example.net", "https://ond.example.org")
+assert not calendars.same_site("https://caldav.example.net", "http://caldav.example.net")
+
+# Nätet nere: kalender och träning finns kvar
+requests.get, requests.request = offline, offline
+sources._retry_after.clear()
+for f in tmp.glob("cache_*.json"):
+    entry = json.loads(f.read_text()); entry["time"] -= 3600; f.write_text(json.dumps(entry))
+page = c.get("/").text
+assert "Distanspass" in page and "Tandläkare" in page and "Veckoträning" in page
 c.post("/logout", data={"csrf": t}); t = token("/login")
 for _ in range(5): c.post("/login", data={"csrf": t, "pin": "0000"})
 assert "För många" in c.post("/login", data={"csrf": t, "pin": "1234"}).text
