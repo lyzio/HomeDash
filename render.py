@@ -84,14 +84,14 @@ def draw_dashboard(config, screen, price, weather, theme):
     draw.line((32, 84, 768, 84), fill=black, width=3)
     draw.line((400, 110, 400, 450), fill=black, width=2)
 
-    text(32, 110, "Billigaste laddningen idag", "heading", 24, color["rubriker"], 345)
+    text(32, 110, price["title"], "heading", 24, color["rubriker"], 345)
     if "error" in price:
         text(32, 170, price["error"], "body", 24, black, 345)
     else:
         text(32, 165, f"{number(price['kr'], 2)} kr", "heading", 84, color["pris"], 345)
         text(32, 290, price["name"], "body", 28, black, 345)
-        if not price["fresh"]:
-            text(32, 420, "Ej uppdaterat", "body", 20, black, 345)
+        if price["stale"]:
+            text(32, 420, price["stale"], "body", 20, black, 345)
 
     title = f"Vädret i {weather['place']}" if weather.get("place") else "Vädret"
     text(432, 110, title, "heading", 24, color["rubriker"], 336)
@@ -104,8 +104,8 @@ def draw_dashboard(config, screen, price, weather, theme):
              "body", 22, black, 336)
         text(432, 370, f"Vind {number(weather['wind'])} m/s, nederbörd {number(weather['rain'], 1)} mm",
              "body", 22, black, 336)
-        if not weather["fresh"]:
-            text(432, 420, "Ej uppdaterat", "body", 20, black, 336)
+        if weather["stale"]:
+            text(432, 420, weather["stale"], "body", 20, black, 336)
     return image
 
 

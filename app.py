@@ -119,7 +119,15 @@ def admin():
             places = sources.search_places(query)
         except (requests.RequestException, ValueError, KeyError):
             flash("Ortsökningen svarade inte. Försök igen.")
-    return render_template("admin.html", config=store.load(), places=places, query=query,
+    config = store.load()
+    data = sources.price_data(config)[0]
+    values = list(sources.leaves(data)) if data is not None else []
+    fields = {
+        "price_path": [(p, v) for p, v in values if type(v) in (int, float)],
+        "name_path": [(p, v) for p, v in values if isinstance(v, str)],
+    }
+    return render_template("admin.html", config=config, places=places, query=query,
+                           fields=fields,
                            screens=render.SCREENS, parts=render.PARTS,
                            names=render.COLOR_NAMES)
 
@@ -158,6 +166,12 @@ def save_settings():
             config["theme"] = theme
         else:
             flash("Temanumret ska se ut som T-0003.")
+        title = request.form.get("price_title", "").strip()[:60]
+        config["price_title"] = title or store.DEFAULTS["price_title"]
+        for field in ("price_path", "name_path"):
+            chosen = request.form.get(field, "")[:200]
+            if chosen:
+                config[field] = chosen
         if screen in render.SCREENS:
             config["screen"] = screen
         for key, (_, allowed) in render.SCREENS.items():

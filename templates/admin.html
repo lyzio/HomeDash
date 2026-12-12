@@ -29,6 +29,18 @@
     <label>Temanummer<br><input name="theme" value="{{ config.theme }}" pattern="[Tt]-[0-9]{4}" required></label>
   </section>
   <section>
+    <h2>Prisrutan</h2>
+    <label>Rubrik<br><input name="price_title" value="{{ config.price_title }}" maxlength="60"></label>
+    {% if fields.price_path %}
+      {% for field, label in [("price_path", "Priset hämtas från"), ("name_path", "Namnet hämtas från")] %}
+      <label>{{ label }}<br><select name="{{ field }}">
+        {% if config[field] not in fields[field] | map("first") %}<option value="{{ config[field] }}" selected>{{ config[field] }} (saknas i svaret)</option>{% endif %}
+        {% for path, value in fields[field] %}<option value="{{ path }}" {{ "selected" if path == config[field] }}>{{ path }} = {{ value }}</option>{% endfor %}
+      </select></label>
+      {% endfor %}
+    {% else %}<p>Spara en laddlänk först, så kan du välja fält här.</p>{% endif %}
+  </section>
+  <section>
     <h2>Färger på e-ink</h2>
     <label>Skärm<br><select name="screen">
       {% for key, value in screens.items() %}<option value="{{ key }}" {{ "selected" if key == config.screen }}>{{ value[0] }}</option>{% endfor %}

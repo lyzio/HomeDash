@@ -54,19 +54,46 @@ def cached(name, key, url, max_age):
     return None, None, False
 
 
-def price(config):
+def stamp(fetched, fresh):
+    """Text som visar hur gammal datan är, eller None om den är färsk."""
+    then = datetime.fromtimestamp(fetched, TZ)
+    if fresh and then.date() == now().date():
+        return None
+    return f"Senast hämtat {then.day}/{then.month} kl {then:%H:%M}"
+
+
+def price_data(config):
     url = config["charge_url"]
-    if not url:
-        return {"error": "Ingen laddlänk inlagd"}
-    data, fetched, fresh = cached("price", url, url, 600)
-    # "best today" gäller bara den dag den hämtades
-    if data is None or datetime.fromtimestamp(fetched, TZ).date() != now().date():
-        return {"error": "Kunde inte hämta laddpriset"}
+    return cached("price", url, url, 600) if url else (None, None, False)
+
+
+def leaves(data, path=""):
+    """Alla enskilda värden i JSON-svaret som (sökväg, värde)."""
+    if isinstance(data, dict):
+        items = data.items()
+    elif isinstance(data, list):
+        items = enumerate(data)
+    else:
+        yield path, data
+        return
+    for key, child in items:
+        yield from leaves(child, f"{path}.{key}" if path else str(key))
+
+
+def price(config):
+    title = config["price_title"]
+    if not config["charge_url"]:
+        return {"title": title, "error": "Ingen laddlänk inlagd"}
+    data, fetched, fresh = price_data(config)
+    if data is None:
+        return {"title": title, "error": "Kunde inte hämta laddpriset"}
+    values = dict(leaves(data))
     try:
-        best = data["best"]["today"]
-        return {"kr": float(best["kr"]), "name": str(best["name"]), "fresh": fresh}
+        kr = float(values[config["price_path"]])
+        name = str(values[config["name_path"]])
     except (KeyError, TypeError, ValueError):
-        return {"error": "Inget pris för idag i svaret"}
+        return {"title": title, "error": "Valt fält saknas i svaret"}
+    return {"title": title, "kr": kr, "name": name, "stale": stamp(fetched, fresh)}
 
 
 def parse_time(text):
@@ -85,7 +112,8 @@ def summarise_weather(data, moment):
         if t.date() == moment.date() and t >= moment.replace(minute=0, second=0, microsecond=0):
             hours.append((t, step))
     if not hours:
-        hours = [(parse_time(s["time"]), s) for s in data["timeSeries"][:1]]
+        nearest = min(data["timeSeries"], key=lambda s: abs(parse_time(s["time"]) - moment))
+        hours = [(parse_time(nearest["time"]), nearest)]
     first = hours[0][1]["data"]
     temps = [value(s["data"], "air_temperature") for _, s in hours]
     temps = [t for t in temps if t is not None]
@@ -111,13 +139,13 @@ def weather(config):
         return {"error": "Ingen ort vald"}
     url = SMHI.format(lon=place["lon"], lat=place["lat"])
     data, fetched, fresh = cached("weather", url, url, 1800)
-    if data is None or time.time() - fetched > 12 * 3600:
+    if data is None:
         return {"error": "Kunde inte hämta vädret", "place": place["name"]}
     try:
         result = summarise_weather(data, now())
     except (KeyError, TypeError, ValueError, IndexError):
         return {"error": "Oväntat svar från SMHI", "place": place["name"]}
-    result.update(place=place["name"], fresh=fresh)
+    result.update(place=place["name"], stale=stamp(fetched, fresh))
     return result
 
 

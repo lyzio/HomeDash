@@ -2,9 +2,9 @@
 {% block content %}
 <h1>Dashboard</h1>
 <section>
-  <h2>Billigaste laddningen idag</h2>
+  <h2>{{ price.title }}</h2>
   {% if price.error %}<p>{{ price.error }}</p>{% else %}
-  <p class="big">{{ number(price.kr, 2) }} kr</p><p>{{ price.name }}</p>{% endif %}
+  <p class="big">{{ number(price.kr, 2) }} kr</p><p>{{ price.name }}</p>{% if price.stale %}<p><small>{{ price.stale }}</small></p>{% endif %}{% endif %}
 </section>
 <section>
   <h2>Vädret{% if weather.place %} i {{ weather.place }}{% endif %}</h2>
@@ -12,7 +12,7 @@
   <p class="big">{{ number(weather.temp) }}°</p>
   <p>{{ weather.text }}. Resten av dagen {{ number(weather.low) }}° till {{ number(weather.high) }}°.<br>
   Vind {{ number(weather.wind) }} m/s, nederbörd {{ number(weather.rain, 1) }} mm.</p>{% endif %}
-  <p><small>Väder: SMHI</small></p>
+  <p><small>Väder: SMHI{% if weather.stale %}. {{ weather.stale }}{% endif %}</small></p>
 </section>
 <h2>Så ser e-ink ut</h2>
 <p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>

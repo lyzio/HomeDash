@@ -1,4 +1,4 @@
-import io, pathlib, re, sys, tempfile
+import io, json, pathlib, re, sys, tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import store
 from datetime import timedelta, timezone
@@ -41,6 +41,22 @@ for screen, allowed in render.SCREENS.items():
     from PIL import Image
     used = {col for _, col in Image.open(io.BytesIO(r.data)).getcolors(100)}
     assert used <= {render.RGB[x] for x in allowed[1] + ["white"]}, used
+admin = c.get("/admin").text
+assert "best.today.kr = 4.423" in admin and "best.today.name = Testladdaren" in admin
+fake["elpris"]["best"]["tomorrow"] = {"kr": 1.5, "name": "Annan"}
+for f in tmp.glob("cache_price.json"): f.unlink()
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme": "T-0003", "price_title": "Imorgon", "price_path": "best.tomorrow.kr", "name_path": "best.tomorrow.name"})
+page = c.get("/").text
+assert "Imorgon" in page and "1,50 kr" in page and "Annan" in page
+
+# Nätet nere: senast hämtade data ska visas med tidpunkt
+def offline(url, **kw): raise requests.ConnectionError
+requests.get = offline
+for f in tmp.glob("cache_*.json"):
+    entry = json.loads(f.read_text()); entry["time"] -= 2 * 86400; f.write_text(json.dumps(entry))
+page = c.get("/").text
+assert "1,50 kr" in page and "Snöfall" in page and page.count("Senast hämtat") >= 2, page
+assert c.get("/bild.png").status_code == 200
 c.post("/logout", data={"csrf": t}); t = token("/login")
 for _ in range(5): c.post("/login", data={"csrf": t, "pin": "0000"})
 assert "För många" in c.post("/login", data={"csrf": t, "pin": "1234"}).text

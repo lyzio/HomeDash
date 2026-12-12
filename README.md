@@ -14,4 +14,6 @@ Ladda ner `.deb`-filen från senaste releasen till din Pi och kör:
 
     sudo homedash-update
 
-Inställningarna ligger i `/var/lib/homedash` och ligger kvar vid uppdatering.
+I **Admin** väljer du vilket fält i laddningens JSON som blir pris och namn, och skriver egen rubrik.
+
+Inställningar och senast hämtad data ligger i `/var/lib/homedash` och finns kvar vid uppdatering och om nätet går ner.
