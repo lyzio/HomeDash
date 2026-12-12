@@ -84,6 +84,62 @@ SPARE = {
     },
 }
 
+# Meningar och exempel ovan nämner Hermes saker. Övriga gubbar får egna i deras ställe.
+DESCRIPTIONS = {"viking": "a viking", "coffee": "a woman who loves coffee",
+                "artist": "a woman who paints"}
+OWN = {
+    "Whatever the sky does, my wings are ready!":
+        {"viking": "Whatever the sky does, my helmet is on!",
+         "coffee": "Whatever the sky does, coffee helps.",
+         "artist": "Whatever the sky does, I could paint it."},
+    "A fine day for a little flight.":
+        {"viking": "A fine day for a little voyage.", "coffee": "A fine day for a coffee outside.",
+         "artist": "A fine day for a little sketch."},
+    "My sandals want to run with you.":
+        {"viking": "My shield wants to march with you.", "coffee": "Coffee first, then we run!",
+         "artist": "Move a little, I will draw you."},
+    "I carry messages, and this one is about power.":
+        {"viking": "News from afar, and it is about power.", "coffee": "Coffee needs power too, you know.",
+         "artist": "Let me paint you a power price."},
+    "Smart charging, happy Hermes.":
+        {"viking": "Smart charging, happy viking.", "coffee": "Smart charging, more coffee money.",
+         "artist": "Smart charging, happy artist."},
+    "Save a coin, buy me a hat.":
+        {"viking": "Save a coin, buy me a longship.", "coffee": "Save a coin, buy me some beans.",
+         "artist": "Save a coin, buy me new paint."},
+    "My wings are too tired for this weather.":
+        {"viking": "Too tired to sail in this weather.", "coffee": "Too little coffee for this weather.",
+         "artist": "Too tired to paint this weather."},
+    "Those sandals are collecting dust.":
+        {"viking": "That shield is collecting dust.", "coffee": "Your shoes are colder than my coffee.",
+         "artist": "I could paint the dust on your shoes."},
+    "Grey zone. My sandals are getting bored.":
+        {"viking": "Grey zone. My shield is getting bored.", "coffee": "Grey zone. Even my coffee went cold.",
+         "artist": "Grey zone. Add some colour, go train."},
+    "Too much! Even messengers need a break.":
+        {"viking": "Too much! Even vikings need a break.", "coffee": "Too much! Have a coffee break.",
+         "artist": "Too much! Even artists need a break."},
+}
+OWN_EXAMPLES = {
+    "calendar": {"viking": "My little helmet loves a sunny morning!",
+                 "coffee": "My tiny cup loves a sunny morning!",
+                 "artist": "My little brush loves a sunny morning!"},
+    "training": {"viking": "Cheap power today, time to charge my tiny ship!",
+                 "coffee": "Cheap power today, time to brew a tiny cup!",
+                 "artist": "Cheap power today, time to light my tiny studio!"},
+    "price": {"viking": "You ran so fast, my helmet almost flew off!",
+              "coffee": "You ran so fast, my coffee almost spilled!",
+              "artist": "You ran so fast, my beret almost flew off!"},
+}
+
+
+def own(text, who):
+    return OWN.get(text, {}).get(who, text)
+
+
+def example(topic, who):
+    return OWN_EXAMPLES.get(topic, {}).get(who, EXAMPLES[topic])
+
 
 def facts(config, state, trained, passes):
     """Det gubben får veta, ett ämne i taget: {ämne: mening på engelska}."""
@@ -137,13 +193,13 @@ def tidy(text, example=""):
     return line
 
 
-def spare(mood, topic, day, fact=""):
+def spare(mood, topic, day, fact="", who="hermes"):
     if topic == "form":  # rådet följer zonen, oavsett humör
         choices = next(lines for advice, lines in [*ADVICE.values(), TRAINED_TODAY]
                        if fact.endswith(advice))
     else:
         choices = SPARE["sour" if mood == "sour" else "happy"][topic]
-    return random.Random(f"{day}{topic}{mood}").choice(choices)
+    return own(random.Random(f"{day}{topic}{mood}").choice(choices), who)
 
 
 def saved(today):
@@ -161,9 +217,9 @@ def line(state):
     entry = lines.get(topic)
     if topic == "form" and not entry:  # ingen form känd (än)
         topic, entry = "training", lines.get("training")
-    if entry and entry["mood"] == pet.mood(state):
+    if entry and entry["mood"] == pet.mood(state) and entry.get("figure", "hermes") == pet.who(state):
         return entry["text"]
-    return spare(pet.mood(state), topic, now.date())
+    return spare(pet.mood(state), topic, now.date(), who=pet.who(state))
 
 
 def installed():
@@ -215,12 +271,13 @@ def refresh(config):
     now = sources.now()
     data = saved(now.date())
     mood = pet.mood(state)
+    who = pet.who(state)
     new = {}
     for topic, fact in facts(config, state, trained, passes).items():
         # siffror som ändras hela tiden ska inte starta modellen: bara himlen respektive rådet
         stable = (fact.rsplit(",", 1)[0] if topic == "weather" else
                   fact.split("). ", 1)[-1] if topic == "form" else fact)
-        key = hashlib.sha256(f"{mood}|{stable}".encode()).hexdigest()
+        key = hashlib.sha256(f"{mood}|{who}|{stable}".encode()).hexdigest()
         if data["lines"].get(topic, {}).get("key") != key:
             new[topic] = (key, fact)
     if not new or time.time() - data["run"] < MIN_GAP:
@@ -229,8 +286,10 @@ def refresh(config):
     if installed():
         data["run"] = time.time()
         temper = "grumpy, hungry" if mood == "sour" else "cheerful"
-        prompts = {topic: (f"You are Hermes, a tiny {temper} pet. You say one short sentence, "
-                           f"at most 12 words. Example: {EXAMPLES[topic]}",
+        kind = (f"Hermes, a tiny {temper} pet" if who == "hermes"
+                else f"a tiny {temper} pet, {DESCRIPTIONS[who]}")
+        prompts = {topic: (f"You are {kind}. You say one short sentence, "
+                           f"at most 12 words. Example: {example(topic, who)}",
                            f"{fact} What do you say?") for topic, (_, fact) in new.items()}
         try:
             answers = ask_model(prompts)
@@ -238,9 +297,9 @@ def refresh(config):
             store.write_json(store.DATA / FILE, data)
             raise
     for topic, (key, fact) in new.items():
-        text = tidy(answers.get(topic, ""), EXAMPLES[topic])
-        data["lines"][topic] = {"key": key, "mood": mood, "model": bool(text),
-                                "text": text or spare(mood, topic, now.date(), fact)}
+        text = tidy(answers.get(topic, ""), example(topic, who))
+        data["lines"][topic] = {"key": key, "mood": mood, "figure": who, "model": bool(text),
+                                "text": text or spare(mood, topic, now.date(), fact, who)}
     if not installed():
         for entry in data["lines"].values():
             entry["key"] = ""  # så att modellen får skriva om när den väl är på plats

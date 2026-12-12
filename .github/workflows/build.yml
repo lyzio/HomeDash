@@ -20,6 +20,7 @@ jobs:
           /usr/bin/python3 tests/test_app.py
           /usr/bin/python3 tests/test_pet.py
           /usr/bin/python3 tests/test_extras.py
+          /usr/bin/python3 tests/test_figure.py
       - name: Bygg .deb
         run: sh packaging/build.sh "0.1.${{ github.run_number }}"
       - name: Installera paketet och prova skärmbiblioteken

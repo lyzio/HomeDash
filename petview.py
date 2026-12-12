@@ -23,7 +23,15 @@ def view(config):
         status = "Fullvuxen"
     else:
         status = f"{days} {'dag' if days == 1 else 'dagar'} till nästa stadie"
-    return {"stage": stage, "mood": mood, "status": status, "line": voice.line(state),
+    kind = pet.who(state)
+    mood_shown = "happy" if mood in ("vacation", "egg") else mood
+    return {"figure": kind, "name": figure.FIGURES[kind][0], "next": pet.chosen(state),
+            "next_name": figure.FIGURES[pet.chosen(state)][0], "stage": stage, "mood": mood, "status": status, "line": voice.line(state),
             "share": min(minutes / pet.GOAL, 1), "minutes": round(minutes), "goal": pet.GOAL,
             "can_feed": pet.can_feed(state, today), "vacation": state["vacation"],
-            "svg": figure.svg(stage, "happy" if mood in ("vacation", "egg") else mood)}
+            "svg": figure.svg(stage, mood_shown, kind)}
+
+
+def choices():
+    """Gubbarna att välja mellan, som fullvuxna."""
+    return [(key, name, figure.svg(5, "happy", key)) for key, (name, _) in figure.FIGURES.items()]

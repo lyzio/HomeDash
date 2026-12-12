@@ -125,7 +125,7 @@ def wrap(draw, content, f, width):
 
 
 SECTIONS = {"price": "Laddpris", "weather": "Väder", "training": "Träning",
-            "calendar": "Kalender", "pet": "Hermes", "spot": "Spotpris", "countdown": "Nedräkning",
+            "calendar": "Kalender", "pet": "Gubben", "spot": "Spotpris", "countdown": "Nedräkning",
             "json": "Egen JSON", "rss": "RSS-nyheter"}
 
 
@@ -208,13 +208,13 @@ def draw_pet(draw, pet, screen, font, place):
             draw.line([(centre - 20, down + 105), (centre, down + 126), (centre + 18, down + 105)],
                       fill=black, width=3)
         base = y + 318 + extra * 3 // 4
-        figure.paint(draw, centre, base, 145 + extra // 3, pet["stage"], mood, rgb)
+        figure.paint(draw, centre, base, 145 + extra // 3, pet["stage"], mood, rgb, pet["figure"])
         draw.line((centre - 70, base + 4, centre + 70, base + 4), fill=black, width=3)
         centred(centre, base + 18, pet["status"], 17, 220)
         bar(centre - 80, base + 50, centre + 80, base + 68)
     elif width >= 300:             # låg och bred: gubben till vänster
         base = bottom - 12
-        figure.paint(draw, x + 76, base, 118, pet["stage"], mood, rgb)
+        figure.paint(draw, x + 76, base, 118, pet["stage"], mood, rgb, pet["figure"])
         left, right = x + 160, x + width
         if pet["line"]:
             bubble((left, y + 6, right, y + 112), 19, 4)
@@ -224,7 +224,7 @@ def draw_pet(draw, pet, screen, font, place):
         centre = x + width // 2
         if pet["line"]:
             bubble((x, y, x + width, y + 56), 15, 2)
-        figure.paint(draw, centre, bottom - 36, 72, pet["stage"], mood, rgb)
+        figure.paint(draw, centre, bottom - 36, 72, pet["stage"], mood, rgb, pet["figure"])
         centred(centre, bottom - 31, pet["status"], 14, width)
         bar(x + 40, bottom - 12, x + width - 40, bottom - 2)
 

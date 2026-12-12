@@ -1,10 +1,17 @@
 {% extends "base.html" %}
 {% block head %}
 {% include "petstyle.html" %}
-<style>.pet .figure{flex:none;height:280px}.pet button{min-width:220px}</style>
+<style>.picker{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:10px}.picker label{display:flex;flex-direction:column;align-items:center;border:2px solid transparent;border-radius:12px;padding:6px;cursor:pointer}.picker label:has(:checked){border-color:currentColor}.picker input{position:absolute;opacity:0}.picker label:has(:focus-visible){outline:3px solid}.pet .picker .figure{height:100px;width:100px}.pet .picker .figure *{animation:none}.pet .figure{flex:none;height:280px}.pet button{min-width:220px}</style>
 {% endblock %}
 {% block content %}
-<h1>Hermes</h1>
+{% macro picker(selected) %}
+<div class="picker">
+  {% for key, name, svg in choices %}
+  <label><input type="radio" name="figure" value="{{ key }}" {{ "checked" if key == selected }}>{{ svg|safe }}<span>{{ name }}</span></label>
+  {% endfor %}
+</div>
+{% endmacro %}
+<h1>{{ pet.name if pet else "Gubben" }}</h1>
 <section class="pet">
 {% if pet %}
   <p>&nbsp;</p>
@@ -16,9 +23,18 @@
   <form method="post" action="/pet/mata"><input type="hidden" name="csrf" value="{{ csrf }}"><button {% if not pet.can_feed %}disabled style="opacity:.4"{% endif %}>Mata</button></form>
   {% endif %}
   <form method="post" action="/pet/semester"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ "Stäng av vacation mode" if pet.vacation else "Vacation mode" }}</button></form>
+  {% if pet.next != pet.figure %}<p><small>Vid nästa kläckning: {{ pet.next_name }}</small></p>{% endif %}
+  <h2>Byt gubbe</h2>
+  <form method="post" action="/pet/byt"><input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ picker(pet.next) }}
+    <button>Byt</button>
+  </form>
 {% else %}
   <p>Här bor ingen än.</p>
-  <form method="post" action="/pet/start"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Lägg ett ägg</button></form>
+  <form method="post" action="/pet/start"><input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ picker("hermes") }}
+    <button>Lägg ett ägg</button>
+  </form>
 {% endif %}
 </section>
 <p><a href="/">Till dashboarden</a></p>

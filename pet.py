@@ -1,4 +1,4 @@
-"""Gubben Hermes: reglerna.
+"""Gubben: reglerna.
 
 En vecka går måndag till söndag. Baren fylls med träningsminuter och manuella matningar.
 Full bar vid veckans slut är en klarad vecka. En missad vecka gör den sur veckan efter,
@@ -6,6 +6,7 @@ och två missade veckor i rad gör att den dör.
 """
 from datetime import date, datetime, timedelta
 
+import figure
 import sources
 import store
 import training
@@ -27,10 +28,20 @@ def hatch_day(born):
     return day + timedelta(days=(7 - day.weekday()) % 7)
 
 
-def egg(today, generation=1, vacation=False):
+def who(state):
+    return state.get("figure", "hermes")
+
+
+def chosen(state):
+    """Gubben som nästa ägg får."""
+    return state.get("next") or who(state)
+
+
+def egg(today, generation=1, vacation=False, kind="hermes"):
     return {"born": str(today), "year": today.year, "hatched": False, "week": str(monday(today)),
             "growth": 0, "sick": False, "dead": False, "vacation": vacation,
-            "vacation_week": vacation, "feeds": [], "generation": generation}
+            "vacation_week": vacation, "feeds": [], "generation": generation,
+            "figure": kind, "next": None}
 
 
 def stage(state):
@@ -69,7 +80,7 @@ def advance(state, now, trained, known_until=None):
         if today >= new_year and (not state["hatched"] or end > new_year):
             # fullvuxen vid nyår dör av ålder, och ett nytt ägg läggs
             if stage(state) == LAST_STAGE and not state["dead"] and not state["vacation"]:
-                state.update(egg(new_year, state["generation"] + 1))
+                state.update(egg(new_year, state["generation"] + 1, kind=chosen(state)))
             state["year"] = new_year.year
             continue
         if not state["hatched"]:
@@ -151,14 +162,16 @@ def current(config):
     return state, trained, passes
 
 
-def act(config, action):
+def act(config, action, kind=None):
     """Knapparna på /pet. Returnerar ett meddelande."""
     current(config)  # räkna ikapp först, så att knappen gäller rätt vecka
     today = sources.now().date()
     with store.LOCK:
         state = load()
+        if kind not in figure.FIGURES:
+            kind = None
         if action == "start" and state is None:
-            save(egg(today))
+            save(egg(today, kind=kind or "hermes"))
             return "Ägget är lagt."
         if state is None:
             return "Det finns inget ägg än."
@@ -172,8 +185,19 @@ def act(config, action):
             state["vacation"] = not state["vacation"]
             state["vacation_week"] = True
             message = "Vacation mode är på." if state["vacation"] else "Vacation mode är av."
+        elif action == "byt" and kind:
+            name = figure.FIGURES[kind][0]
+            if not state["hatched"] and not state["dead"]:
+                state.update(figure=kind, next=None)   # ägget är inte kläckt än
+                message = f"Ägget är nu: {name}."
+            elif kind == who(state):
+                state["next"] = None
+                message = f"{name} stannar kvar."
+            else:
+                state["next"] = kind
+                message = f"{name} kommer vid nästa kläckning."
         elif action == "liv" and state["dead"]:
-            state = egg(today, state["generation"] + 1, state["vacation"])
+            state = egg(today, state["generation"] + 1, state["vacation"], chosen(state))
             message = "Ett nytt ägg är lagt."
         else:
             return "Det gick inte."

@@ -79,14 +79,15 @@ def index():
 
 @app.get("/pet")
 def pet_page():
-    return render_template("pet.html", pet=petview.view(store.load()))
+    return render_template("pet.html", pet=petview.view(store.load()),
+                           choices=petview.choices())
 
 
 @app.post("/pet/<action>")
 def pet_action(action):
-    if action not in ("start", "mata", "semester", "liv"):
+    if action not in ("start", "mata", "semester", "liv", "byt"):
         abort(404)
-    flash(pet.act(store.load(), action))
+    flash(pet.act(store.load(), action, request.form.get("figure")))
     screens.force()
     return redirect(url_for("pet_page"))
 
