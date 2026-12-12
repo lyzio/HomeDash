@@ -25,6 +25,9 @@ code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em}
 pre{background:var(--code);border:1px solid var(--line);padding:14px 16px;border-radius:10px;overflow-x:auto;font-size:.88rem;margin:0}
 .code button{position:absolute;top:6px;right:6px;font:inherit;font-size:.8rem;padding:2px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);cursor:pointer}
 ol li{margin:.3em 0}
+.table{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}
+code{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -87,10 +90,20 @@ Modellen har en <a href="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF">egen 
 <div class="code"><pre><code>sudo homedash-update</code></pre></div>
 
 <h2>E-ink-skärm (frivilligt)</h2>
-<p>Förberett för Inky Impression 7.3" och Waveshare 7.5" (B), men ännu inte provat mot en riktig skärm.</p>
+<p>De här skärmarna stöds. Alla är förberedda i koden, men ännu inte provade mot riktig hårdvara.</p>
+<div class="table"><table>
+<tr><th>Skärm</th><th>Färger</th><th>Upplösning</th><th>Kommando</th></tr>
+<tr><td>Pimoroni Inky Impression 7.3"</td><td>sex</td><td>800×480</td><td><code>inky</code></td></tr>
+<tr><td>Waveshare 7.3" (E)</td><td>sex</td><td>800×480</td><td><code>waveshare</code></td></tr>
+<tr><td>Waveshare 7.5" (B)</td><td>röd, svart, vit</td><td>800×480</td><td><code>waveshare</code></td></tr>
+<tr><td>Waveshare 7.5"</td><td>svart, vit</td><td>800×480</td><td><code>waveshare</code></td></tr>
+</table></div>
+<p>Andra skärmar kan hämta en färdig bild, i 800×480 eller 800×600, från
+<code>http://&lt;din-pi&gt;/bild.png?skarm=bw&amp;storlek=800x600</code>. Byt <code>bw</code> (svartvitt) mot
+<code>bwr</code> (röd, svart, vit) eller <code>inky6</code> (sex färger).</p>
 <ol>
   <li>Montera skärmen med Pi:n avstängd.</li>
-  <li>Kör <code>sudo homedash-enable-screen inky</code> (eller <code>waveshare</code>) och sedan <code>sudo reboot</code>.</li>
+  <li>Kör <code>sudo homedash-enable-screen inky</code> eller <code>sudo homedash-enable-screen waveshare</code>, enligt tabellen, och sedan <code>sudo reboot</code>.</li>
   <li>Välj skärmen under Admin → E-ink.</li>
 </ol>
 <figure><img src="eink.png" alt="Så här ritas dashboarden på en e-ink-skärm med sex färger" width="800" height="480">
