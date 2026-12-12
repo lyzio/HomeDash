@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 ROOT=build/homedash
 rm -rf build
 install -d -m 755 "$ROOT/DEBIAN" "$ROOT/usr/lib/homedash/templates" "$ROOT/usr/lib/systemd/system" "$ROOT/usr/bin"
-install -m 644 app.py calendars.py extras.py figure.py pet.py petview.py voice.py render.py screens.py show.py sources.py store.py training.py updates.py "$ROOT/usr/lib/homedash/"
+install -m 644 app.py calendars.py colors.py extras.py figure.py pet.py petview.py voice.py render.py screens.py show.py sources.py store.py training.py updates.py "$ROOT/usr/lib/homedash/"
 install -m 644 templates/*.html "$ROOT/usr/lib/homedash/templates/"
 install -m 644 packaging/homedash.service packaging/homedash-update.service packaging/homedash-update.path "$ROOT/usr/lib/systemd/system/"
 echo "$VERSION" > "$ROOT/usr/lib/homedash/VERSION"

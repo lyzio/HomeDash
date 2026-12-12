@@ -36,6 +36,8 @@ DEFAULTS = {
     "intervals_key": "",
     "form_mode": "percent",
     "calendars": [],
+    "web": {},   # färg per värde på webben
+    "ink": {},   # och på e-ink, per skärmtyp
     "colors": {
         "inky6": {"rubriker": "blue", "pris": "green", "vader": "black", "transition": "yellow",
                   "fresh": "blue", "grey": "pattern", "optimal": "green", "risk": "red"},

@@ -105,8 +105,8 @@ requests.get, requests.request = get2, dav
 sources._retry_after.clear()
 for f in tmp.glob("cache_*.json"): f.unlink()
 c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme_url": "https://brand.example/t", "intervals_key": "nyckel123", "form_mode": "percent"})
-c.post("/admin/kalender", data={"csrf": t, "kind": "ics", "name": "Google", "url": "https://cal.example/hemlig.ics", "color_inky6": "blue"})
-c.post("/admin/kalender", data={"csrf": t, "kind": "caldav", "name": "Soverin", "url": "https://caldav.example.net", "user": "u", "password": "hemligt-losen", "color_inky6": "red"})
+c.post("/admin/kalender", data={"csrf": t, "kind": "ics", "name": "Google", "url": "https://cal.example/hemlig.ics", "color_ink": "blue"})
+c.post("/admin/kalender", data={"csrf": t, "kind": "caldav", "name": "Soverin", "url": "https://caldav.example.net", "user": "u", "password": "hemligt-losen", "color_ink": "red"})
 page = c.get("/").text
 # Fasta klockslag, så att testet inte beror på när det körs
 real_now = sources.now
@@ -150,7 +150,7 @@ for screen, (_, allowed) in render.SCREENS.items():
         assert all(saved[z] == colour for z in render.ZONES), saved
         assert (saved["pris"] == colour) == (colour in allowed) or colour in render.MIXES, saved
         assert saved["pris"] in allowed, saved
-        c.post(f"/admin/kalender/{ident}", data={"csrf": t, f"color_{screen}": colour})
+        c.post(f"/admin/kalender/{ident}", data={"csrf": t, "color_ink": colour})
         assert store.load()["calendars"][0]["colors"][screen] == colour
         for key in ("grey", "optimal"):
             sample = {"last": None, "note": "-", "stale": None,
@@ -162,6 +162,27 @@ for screen, (_, allowed) in render.SCREENS.items():
             if colour == "orange":
                 image.save(pathlib.Path(tempfile.gettempdir(), "homedash-orange.png"))
 assert "Orange (röd + gul)" in c.get("/admin").text
+# Färg per värde: webb och e-ink var för sig, tomt val är standard
+before = store.load()["calendars"][0]["colors"]
+c.post(f"/admin/kalender/{ident}", data={"csrf": t, "color_ink": "black", "color_web": "pink"})
+after = store.load()["calendars"][0]["colors"]
+assert after["web"] == "pink" and after["bwr"] == before["bwr"], after
+c.post(f"/admin/kalender/{ident}", data={"csrf": t, "color_ink": "black", "color_web": ""})
+assert "web" not in store.load()["calendars"][0]["colors"]
+base = {"csrf": t, "charge_url": "https://elpris.example/data", "screen": "inky6"}
+plain = c.get("/bild.png?skarm=inky6").data
+c.post("/admin/spara", data={**base, "web:training.fitness": "green", "web:zone.optimal": "purple",
+                             "ink:inky6:training.fitness": "green", "ink:bwr:price.value": "green",
+                             "web:price.value": "<script>"})
+saved = store.load()
+assert saved["web"] == {"training.fitness": "green", "zone.optimal": "purple"}, saved["web"]
+assert saved["ink"]["inky6"] == {"training.fitness": "green"} and saved["ink"]["bwr"] == {}, saved["ink"]
+assert "color:#4cd97b" in c.get("/").text
+assert c.get("/bild.png?skarm=inky6").data != plain
+c.post("/admin/spara", data={**base, "web:training.fitness": "", "web:zone.optimal": "",
+                             "ink:inky6:training.fitness": ""})
+assert store.load()["web"] == {} and store.load()["ink"]["inky6"] == {}
+assert c.get("/bild.png?skarm=inky6").data == plain
 # 800x600 och svartvitt
 from PIL import Image
 for screen, (_, allowed) in render.SCREENS.items():

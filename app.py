@@ -1,5 +1,6 @@
 """Dashboard del 1: webbsida och adminsida."""
 import os
+import json
 import re
 import secrets
 import threading
@@ -12,6 +13,7 @@ from flask import (Flask, abort, flash, redirect, render_template, request, send
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import calendars
+import colors
 import extras
 import petview
 import pet
@@ -74,7 +76,8 @@ def index():
                            marks=WEB_MARKS, price=sources.price(config),
                            weather=sources.weather(config), screen=screens.palette(config),
                            training=training.summary(config), agenda=calendars.today(config),
-                           number=render.number, pet=pet_now)
+                           number=render.number, pet=pet_now,
+                           c=colors.text(config), zone=colors.zone(config), web=colors.WEB)
 
 
 @app.get("/pet")
@@ -167,7 +170,8 @@ def admin():
                            size=screens.size(config), sizes=render.SIZES, sections=render.SECTIONS, areas=extras.AREAS,
                            json_fields=list(sources.leaves(extras.json_data(config)[0]))
                            if extras.json_data(config)[0] is not None else [],
-                           screens=render.SCREENS, parts=render.PARTS,
+                           screens=render.SCREENS, parts=render.PARTS, groups=colors.GROUPS, web_colors=colors.WEB,
+                           zone_keys=render.ZONES, palette=screens.palette(config),
                            names=render.COLOR_NAMES,
                            mixes={k: render.mixes(k) for k in render.SCREENS},
                            zones=render.ZONES)
@@ -262,17 +266,35 @@ def save_settings():
                 chosen = request.form.get(f"{key}_{part}")
                 if chosen in (render.surfaces(key) if part in render.ZONES else allowed):
                     config["colors"].setdefault(key, {})[part] = chosen
+        before = json.dumps(config["ink"], sort_keys=True)
+        for field in colors.FIELDS:
+            pick(config["web"], field, request.form.get(f"web:{field}"), colors.WEB)
+            for key, (_, allowed) in render.SCREENS.items():
+                pick(config["ink"].setdefault(key, {}), field, request.form.get(f"ink:{key}:{field}"), allowed)
+        for part in render.ZONES:
+            pick(config["web"], f"zone.{part}", request.form.get(f"web:zone.{part}"), colors.WEB)
+        if json.dumps(config["ink"], sort_keys=True) != before:
+            screens.force()
         store.save(config)
     flash("Sparat.")
     return redirect(url_for("admin"))
 
 
-def calendar_colors(form):
-    colors = {}
-    for key in render.SCREENS:
-        chosen = form.get(f"color_{key}")
-        colors[key] = chosen if chosen in render.surfaces(key) else "black"
-    return colors
+def pick(target, field, chosen, allowed):
+    """Sparar ett färgval. Tomt betyder standard; fält som inte skickats rörs inte."""
+    if chosen == "":
+        target.pop(field, None)
+    elif chosen in allowed:
+        target[field] = chosen
+
+
+def calendar_colors(form, config, old=None):
+    """Kalenderns markör. Andra skärmtypers val ligger kvar."""
+    result = dict(old or {key: "black" for key in render.SCREENS})
+    screen = screens.palette(config)
+    pick(result, screen, form.get("color_ink"), render.surfaces(screen))
+    pick(result, "web", form.get("color_web"), colors.WEB)
+    return result
 
 
 @app.post("/admin/kalender")
@@ -284,7 +306,7 @@ def add_calendar():
     if url.startswith("webcal://"):
         url = "https://" + url[len("webcal://"):]
     entry = {"id": secrets.token_hex(4), "kind": kind, "name": name or "Kalender", "url": url,
-             "colors": calendar_colors(request.form)}
+             "colors": calendar_colors(request.form, store.load())}
     if kind not in ("ics", "caldav") or not url.startswith("https://"):
         flash("Kalenderns adress måste börja med https://")
         return redirect(url_for("admin"))
@@ -323,7 +345,7 @@ def change_calendar(ident):
             config["calendars"].remove(entry)
             (store.DATA / f"cache_cal_{entry['id']}.json").unlink(missing_ok=True)
         else:
-            entry["colors"] = calendar_colors(request.form)
+            entry["colors"] = calendar_colors(request.form, config, entry.get("colors"))
             for number, part in enumerate(entry.get("parts", [])):
                 part["show"] = bool(request.form.get(f"show_{number}"))
         store.save(config)

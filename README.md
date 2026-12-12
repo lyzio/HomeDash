@@ -25,13 +25,18 @@ Inställningar och senast hämtad data ligger i `/var/lib/homedash` och finns kv
 
 ## Rutor
 
-Under Admin → Allmänt väljer du två till fem rutor (laddpris, väder, träning, kalender, Hermes,
+Under Admin → Allmänt väljer du två till fem rutor (laddpris, väder, träning, kalender, gubben,
 spotpris, nedräkning, egen JSON, RSS) och
 ordningen. Samma upplägg gäller på webben och e-ink.
 
-## Gubben Hermes
+Under Admin → Färger väljer du färg för varje värde, webben och e-ink var för sig. Kalendrarnas
+färger väljs under Kalendrar.
 
-Gå till `http://<din-pi>/pet` och lägg ett ägg. Sidan kräver ingen pinkod.
+## Gubben
+
+Gå till `http://<din-pi>/pet`, välj gubbe (Hermes, vikingen, kaffeälskaren eller konstnären) och lägg
+ett ägg. Byter du senare kommer den nya vid nästa kläckning. Sidan kräver ingen pinkod.
+
 
 - En vecka går måndag till söndag. Baren är full vid 90 träningsminuter från Intervals.
   En manuell matning ger en fjärdedel, högst en per dag.

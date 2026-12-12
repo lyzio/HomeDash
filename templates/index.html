@@ -39,72 +39,72 @@ main .pet{height:420px}}
 {% include "petstyle.html" %}
 {% endblock %}
 {% block content %}
-<header><h1>{{ date }}</h1><div id="clock"></div></header>
+<header><h1{{ c("header.date") }}>{{ date }}</h1><div id="clock"{{ c("header.clock") }}></div></header>
 <main class="n{{ shown|length }}">
 {% for box in shown %}
 {% if box == "price" %}
 <section>
-  <h2>{{ price.title }}</h2>
+  <h2{{ c("price.title") }}>{{ price.title }}</h2>
   {% if price.error %}<p>{{ price.error }}</p>{% else %}
-  <p class="big">{{ number(price.kr, 2) }} kr</p><p>{{ price.name }}</p>
+  <p class="big"{{ c("price.value") }}>{{ number(price.kr, 2) }} kr</p><p{{ c("price.name") }}>{{ price.name }}</p>
   {% if price.stale %}<p><small>{{ price.stale }}</small></p>{% endif %}{% endif %}
 </section>
 {% elif box == "weather" %}
 <section>
-  <h2>Vädret{% if weather.place %} i {{ weather.place }}{% endif %}</h2>
+  <h2{{ c("weather.title") }}>Vädret{% if weather.place %} i {{ weather.place }}{% endif %}</h2>
   {% if weather.error %}<p>{{ weather.error }}</p>{% else %}
-  <p class="big">{{ number(weather.temp) }}°</p>
-  <p>{{ weather.text }}</p>
-  <p>{{ number(weather.low) }}° till {{ number(weather.high) }}° · {{ number(weather.wind) }} m/s · {{ number(weather.rain, 1) }} mm</p>
-  {% if weather.sun %}<p>Sol upp {{ weather.sun[0] }} · ned {{ weather.sun[1] }}</p>{% endif %}
+  <p class="big"{{ c("weather.temp") }}>{{ number(weather.temp) }}°</p>
+  <p{{ c("weather.text") }}>{{ weather.text }}</p>
+  <p><span{{ c("weather.range") }}>{{ number(weather.low) }}° till {{ number(weather.high) }}°</span> · <span{{ c("weather.wind") }}>{{ number(weather.wind) }} m/s</span> · <span{{ c("weather.rain") }}>{{ number(weather.rain, 1) }} mm</span></p>
+  {% if weather.sun %}<p{{ c("weather.sun") }}>Sol upp {{ weather.sun[0] }} · ned {{ weather.sun[1] }}</p>{% endif %}
   {% if weather.stale %}<p><small>{{ weather.stale }}</small></p>{% endif %}{% endif %}
 </section>
 {% elif box == "training" %}
 <section class="training">
-  <h2>Träning</h2>
+  <h2{{ c("training.title") }}>Träning</h2>
   {% if training.error %}<p>{{ training.error }}</p>{% else %}
-    {% if training.last %}<p><strong>{{ training.last.name }}</strong><br>{{ training.last.details }}</p>{% else %}<p>{{ training.note }}</p>{% endif %}
-    {% if training.form %}<p>Fitness {{ number(training.form.fitness) }} · Fatigue {{ number(training.form.fatigue) }} <br>Form {{ training.form.label }}</p>
+    {% if training.last %}<p><strong{{ c("training.last") }}>{{ training.last.name }}</strong><br><span{{ c("training.details") }}>{{ training.last.details }}</span></p>{% else %}<p>{{ training.note }}</p>{% endif %}
+    {% if training.form %}<p><span{{ c("training.fitness") }}>Fitness {{ number(training.form.fitness) }}</span> · <span{{ c("training.fatigue") }}>Fatigue {{ number(training.form.fatigue) }}</span><br><span{{ c("training.form") }}>Form {{ training.form.label }}</span></p>
     {% endif %}
     {% if training.stale %}<p><small>{{ training.stale }}</small></p>{% endif %}
-    {% if training.form %}<p class="badge {{ training.form.key }}">{{ training.form.zone }}</p>{% endif %}
+    {% if training.form %}<p class="badge {{ training.form.key }}"{{ zone(training.form.key) }}>{{ training.form.zone }}</p>{% endif %}
   {% endif %}
 </section>
 {% elif box == "calendar" %}
 <section>
-  <h2>Idag</h2>
+  <h2{{ c("calendar.title") }}>Idag</h2>
   {% if agenda.error %}<p>{{ agenda.error }}</p>{% else %}
-  {% macro row(e) %}<div class="event" {% if e.until %}data-until="{{ e.until }}"{% endif %} style="border-color:{{ marks.get(e.colors.get(screen), theme.text) }}"><b>{{ e.time }}</b><span>{{ e.title }}</span></div>{% endmacro %}
+  {% macro row(e) %}<div class="event" {% if e.until %}data-until="{{ e.until }}"{% endif %} style="border-color:{{ web.get(e.colors.get("web")) or marks.get(e.colors.get(screen), theme.text) }}"><b{{ c("calendar.time") }}>{{ e.time }}</b><span{{ c("calendar.event") }}>{{ e.title }}</span></div>{% endmacro %}
   <div id="today">{% for e in agenda.events %}{{ row(e) }}{% endfor %}</div>
   <p id="none" {% if agenda.events %}hidden{% endif %}>Inget mer idag</p>
   <p id="more" hidden></p>
-  {% if agenda.tomorrow %}<div id="tomorrow"><h2>Imorgon</h2>{% for e in agenda.tomorrow %}{{ row(e) }}{% endfor %}</div>{% endif %}
+  {% if agenda.tomorrow %}<div id="tomorrow"><h2{{ c("calendar.title") }}>Imorgon</h2>{% for e in agenda.tomorrow %}{{ row(e) }}{% endfor %}</div>{% endif %}
   {% if agenda.note %}<p><small>{{ agenda.note }}</small></p>{% endif %}
   {% endif %}
 </section>
 {% elif box == "spot" %}
 <section>
-  <h2>Spotpris {{ extra.spot.area }}</h2>
+  <h2{{ c("spot.title") }}>Spotpris {{ extra.spot.area }}</h2>
   {% if extra.spot.error %}<p>{{ extra.spot.error }}</p>{% else %}
-  <p class="big">{{ number(extra.spot.now) }} öre</p>
-  <p>Lägst {{ number(extra.spot.low) }} öre kl {{ extra.spot.low_at }}<br>Högst {{ number(extra.spot.high) }} öre kl {{ extra.spot.high_at }}</p>
+  <p class="big"{{ c("spot.now") }}>{{ number(extra.spot.now) }} öre</p>
+  <p><span{{ c("spot.low") }}>Lägst {{ number(extra.spot.low) }} öre kl {{ extra.spot.low_at }}</span><br><span{{ c("spot.high") }}>Högst {{ number(extra.spot.high) }} öre kl {{ extra.spot.high_at }}</span></p>
   {% if extra.spot.stale %}<p><small>{{ extra.spot.stale }}</small></p>{% endif %}
   <p><small>Utan moms. <a href="https://www.elprisetjustnu.se">Elpriset just nu.se</a></small></p>{% endif %}
 </section>
 {% elif box == "countdown" or box == "json" %}
 {% set item = extra[box] %}
 <section>
-  <h2>{{ item.title }}</h2>
+  <h2{{ c(box ~ ".title") }}>{{ item.title }}</h2>
   {% if item.error %}<p>{{ item.error }}</p>{% else %}
-  <p class="big">{{ item.big }} {{ item.unit }}</p><p>{{ item.text }}</p>
-  {% if item.date %}<p>{{ item.date }}</p>{% endif %}
+  <p class="big"{{ c(box ~ ".big") }}>{{ item.big }} {{ item.unit }}</p><p{{ c(box ~ ".text") }}>{{ item.text }}</p>
+  {% if item.date %}<p{{ c("countdown.date") }}>{{ item.date }}</p>{% endif %}
   {% if item.stale %}<p><small>{{ item.stale }}</small></p>{% endif %}{% endif %}
 </section>
 {% elif box == "rss" %}
 <section>
-  <h2>{{ extra.rss.title }}</h2>
+  <h2{{ c("rss.title") }}>{{ extra.rss.title }}</h2>
   {% if extra.rss.error %}<p>{{ extra.rss.error }}</p>{% else %}
-  <ul class="news">{% for title in extra.rss["items"] %}<li>{{ title }}</li>{% endfor %}</ul>
+  <ul class="news">{% for title in extra.rss["items"] %}<li{{ c("rss.items") }}>{{ title }}</li>{% endfor %}</ul>
   {% if extra.rss.stale %}<p><small>{{ extra.rss.stale }}</small></p>{% endif %}{% endif %}
 </section>
 {% else %}
