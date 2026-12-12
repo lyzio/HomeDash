@@ -4,7 +4,8 @@ import sys
 sys.path[:0] = ["/usr/lib/homedash", "/usr/lib/homedash/vendor"]
 import py_compile  # noqa: E402
 
-import gpiozero, lgpio, numpy, smbus2, spidev  # noqa: E401,E402,F401
+# lgpio finns bara i Raspberry Pi OS förråd och kan därför inte provas här
+import gpiozero, numpy, smbus2, spidev  # noqa: E401,E402,F401
 from PIL import Image  # noqa: E402
 
 import show  # noqa: E402

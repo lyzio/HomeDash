@@ -28,7 +28,8 @@ Package: homedash
 Version: $VERSION
 Architecture: all
 Maintainer: lyzio <noreply@github.com>
-Depends: python3, python3-flask, python3-requests, python3-pil, python3-icalendar, python3-recurring-ical-events, fonts-dejavu-core, python3-numpy, python3-libgpiod, python3-spidev, python3-smbus2, python3-gpiozero, python3-lgpio
+Depends: python3, python3-flask, python3-requests, python3-pil, python3-icalendar, python3-recurring-ical-events, fonts-dejavu-core, python3-numpy, python3-libgpiod, python3-spidev, python3-smbus2, python3-gpiozero
+Recommends: python3-lgpio
 Description: Liten dashboard för hemmet, förberedd för e-ink
 CONTROL
 dpkg-deb --root-owner-group --build "$ROOT" "homedash_${VERSION}_all.deb"
