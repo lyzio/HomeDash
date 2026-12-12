@@ -16,10 +16,10 @@ RGB = {
     "yellow": (255, 255, 0), "green": (0, 255, 0), "blue": (0, 0, 255),
 }
 SCREENS = {
-    "inky6": ("Sex färger (Inky)", ["black", "red", "yellow", "green", "blue"]),
-    "bwr": ("Röd/svart/vit", ["black", "red"]),
+    "inky6": ("Sex färger (Inky)", ["black", "white", "red", "yellow", "green", "blue"]),
+    "bwr": ("Röd/svart/vit", ["black", "white", "red"]),
 }
-COLOR_NAMES = {"black": "Svart", "red": "Röd", "yellow": "Gul", "green": "Grön", "blue": "Blå"}
+COLOR_NAMES = {"white": "Vit", "pattern": "Rutmönster (grått)", "black": "Svart", "red": "Röd", "yellow": "Gul", "green": "Grön", "blue": "Blå"}
 PARTS = {
     "rubriker": "Rubriker", "pris": "Laddpriset", "vader": "Vädret",
     "transition": "Formzon Transition", "fresh": "Formzon Fresh", "grey": "Formzon Grey zone",
@@ -85,6 +85,9 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
             f = font(role, size)
         while len(content) > 1 and draw.textlength(content, font=f) > width:
             content = content[:-2] + "…"
+        if fill == RGB["white"]:  # vit text behöver en mörk platta för att synas
+            left, top, right, bottom = draw.textbbox((x, y), content, font=f)
+            draw.rectangle((left - 4, top - 3, right + 4, bottom + 3), fill=RGB["black"])
         draw.text((x, y), content, font=f, fill=fill)
 
     moment = sources.now()
@@ -137,7 +140,7 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
             text(24, 384, f"Form {form['label']}", "body", 20, black, 360)
             fill = color[form["key"]]
             box = (24, 414, 376, 454)
-            if form["key"] == "grey" and chosen.get("grey") == "black":
+            if form["key"] == "grey" and chosen.get("grey") == "pattern":
                 # rutmönster i stället för grått
                 for x in range(box[0], box[2], 4):
                     for y in range(box[1], box[3], 4):
@@ -146,8 +149,9 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
                 draw.rectangle((110, 418, 290, 450), fill=RGB["white"])
                 ink = black
             else:
-                draw.rectangle(box, fill=fill)
-                ink = black if fill in (RGB["yellow"], RGB["green"]) else RGB["white"]
+                draw.rectangle(box, fill=fill, outline=black, width=2)
+                light = (RGB["white"], RGB["yellow"], RGB["green"])
+                ink = black if fill in light else RGB["white"]
             zone = font("heading", 24)
             draw.text((200 - draw.textlength(form["zone"], font=zone) / 2, 420), form["zone"],
                       font=zone, fill=ink)
@@ -177,7 +181,7 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
             else:
                 chosen_color = row["colors"].get(screen)
                 mark = RGB[chosen_color] if chosen_color in allowed else black
-                draw.rectangle((424, y + 3, 432, y + 23), fill=mark)
+                draw.rectangle((424, y + 3, 432, y + 23), fill=mark, outline=black)
                 text(440, y, row["time"], "heading", 18, black, 70)
                 text(516, y, row["title"], "body", 20, black, 260)
             y += 30

@@ -148,7 +148,7 @@ input[type=url]{max-width:100%!important}
     <div data-screen="{{ key }}">
       {% for part, label in parts.items() %}
       <label>{{ label }}<br><select form="settings" name="{{ key }}_{{ part }}">
-        {% for c in value[1] %}<option value="{{ c }}" {{ "selected" if config.colors[key][part] == c }}>{{ names[c] }}</option>{% endfor %}
+        {% for c in value[1] + (["pattern"] if part == "grey" else []) %}<option value="{{ c }}" {{ "selected" if config.colors[key][part] == c }}>{{ names[c] }}</option>{% endfor %}
       </select></label>
       {% endfor %}
     </div>

@@ -25,9 +25,9 @@ DEFAULTS = {
     "calendars": [],
     "colors": {
         "inky6": {"rubriker": "blue", "pris": "green", "vader": "black", "transition": "yellow",
-                  "fresh": "blue", "grey": "black", "optimal": "green", "risk": "red"},
+                  "fresh": "blue", "grey": "pattern", "optimal": "green", "risk": "red"},
         "bwr": {"rubriker": "red", "pris": "black", "vader": "black", "transition": "black",
-                "fresh": "black", "grey": "black", "optimal": "black", "risk": "red"},
+                "fresh": "black", "grey": "pattern", "optimal": "black", "risk": "red"},
     },
 }
 

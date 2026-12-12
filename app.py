@@ -193,7 +193,7 @@ def save_settings():
         for key, (_, allowed) in render.SCREENS.items():
             for part in render.PARTS:
                 chosen = request.form.get(f"{key}_{part}")
-                if chosen in allowed:
+                if chosen in allowed or (part == "grey" and chosen == "pattern"):
                     config["colors"].setdefault(key, {})[part] = chosen
         store.save(config)
     flash("Sparat.")

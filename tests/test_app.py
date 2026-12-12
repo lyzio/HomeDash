@@ -138,6 +138,19 @@ for screen in render.SCREENS:
     r = c.get("/bild.png?skarm=" + screen); assert r.status_code == 200
     (tmp / f"{screen}.png").write_bytes(r.data)
     pathlib.Path(f"{tempfile.gettempdir()}/homedash-{screen}.png").write_bytes(r.data)
+# Alla färger ska gå att välja, även vitt, och rutmönstret för Grey zone
+for screen, (_, allowed) in render.SCREENS.items():
+    for colour in allowed + ["pattern"]:
+        data = {"csrf": t, "charge_url": "https://elpris.example/data", "theme": "T-0003", "screen": screen}
+        data.update({f"{screen}_{part}": colour for part in render.PARTS})
+        c.post("/admin/spara", data=data)
+        saved = store.load()["colors"][screen]
+        assert saved["grey"] == colour and (colour == "pattern" or saved["pris"] == colour), saved
+        for fitness, fatigue in ((50.0, 50.0), (50.0, 60.0)):
+            sample = {"last": None, "note": "-", "stale": None, "form": {"fitness": fitness, "fatigue": fatigue, "label": "0",
+                      "key": "grey" if fitness == fatigue else "optimal", "zone": "Zon"}}
+            render.draw_dashboard(store.load(), screen, sources.price(store.load()), sources.weather(store.load()),
+                                  sample, calendars.today(store.load()), sources.theme(store.load()))
 c.post("/admin/uppdatera", data={"csrf": t})
 assert (tmp / "update-request").exists()
 assert training.zone(-31)[0] == "risk" and training.zone(21)[0] == "transition" and training.zone(0)[0] == "grey"
