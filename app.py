@@ -55,7 +55,9 @@ def logged_in(view):
     return wrapper
 
 
-WEB_MARKS = {"red": "#ff6b6b", "yellow": "#ffd23f", "green": "#4cd97b", "blue": "#5aa9ff"}
+WEB_MARKS = {"red": "#ff6b6b", "yellow": "#ffd23f", "green": "#4cd97b", "blue": "#5aa9ff",
+             "white": "#ffffff", "black": "#8d9aa5", "pattern": "#b8c0c8", "orange": "#ff9d42",
+             "purple": "#b57bff", "turquoise": "#3fd0c9", "lightblue": "#a9d4ff", "pink": "#ff9ec4"}
 
 
 @app.get("/")
@@ -138,7 +140,9 @@ def admin():
                            preview=request.args.get("skarm") if request.args.get("skarm")
                            in render.SCREENS else config["screen"],
                            screens=render.SCREENS, parts=render.PARTS,
-                           names=render.COLOR_NAMES)
+                           names=render.COLOR_NAMES,
+                           mixes={k: render.mixes(k) for k in render.SCREENS},
+                           zones=render.ZONES)
 
 
 @app.post("/admin/ort")
@@ -193,7 +197,7 @@ def save_settings():
         for key, (_, allowed) in render.SCREENS.items():
             for part in render.PARTS:
                 chosen = request.form.get(f"{key}_{part}")
-                if chosen in allowed or (part == "grey" and chosen == "pattern"):
+                if chosen in (render.surfaces(key) if part in render.ZONES else allowed):
                     config["colors"].setdefault(key, {})[part] = chosen
         store.save(config)
     flash("Sparat.")
@@ -202,9 +206,9 @@ def save_settings():
 
 def calendar_colors(form):
     colors = {}
-    for key, (_, allowed) in render.SCREENS.items():
+    for key in render.SCREENS:
         chosen = form.get(f"color_{key}")
-        colors[key] = chosen if chosen in allowed else "black"
+        colors[key] = chosen if chosen in render.surfaces(key) else "black"
     return colors
 
 

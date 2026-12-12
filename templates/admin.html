@@ -12,10 +12,10 @@ input[type=url]{max-width:100%!important}
 </style>
 {% endblock %}
 {% block content %}
-{% macro color_selects(chosen) %}
+{% macro color_selects(chosen, mixes) %}
   {% for key, value in screens.items() %}
   <label>Färg, {{ value[0] }}<br><select name="color_{{ key }}">
-    {% for c in value[1] %}<option value="{{ c }}" {{ "selected" if chosen.get(key) == c }}>{{ names[c] }}</option>{% endfor %}
+    {% for c in value[1] + mixes[key] %}<option value="{{ c }}" {{ "selected" if chosen.get(key) == c }}>{{ names[c] }}</option>{% endfor %}
   </select></label>
   {% endfor %}
 {% endmacro %}
@@ -100,7 +100,7 @@ input[type=url]{max-width:100%!important}
     {% for part in cal.get("parts", []) %}
     <label><input type="checkbox" name="show_{{ loop.index0 }}" value="1" {{ "checked" if part.show }}> {{ part.name }}</label>
     {% endfor %}
-    {{ color_selects(cal.colors) }}
+    {{ color_selects(cal.colors, mixes) }}
     <button>Spara</button> <button name="remove" value="1">Ta bort</button>
   </form>
   {% endfor %}
@@ -113,7 +113,7 @@ input[type=url]{max-width:100%!important}
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="ics">
     <label>Namn<br><input name="name" required></label>
     <label>Adress till .ics-filen (i Google: den hemliga adressen i iCal-format)<br><input type="password" name="url" required autocomplete="off"></label>
-    {{ color_selects({}) }}
+    {{ color_selects({}, mixes) }}
     <button>Lägg till</button>
   </form>
 
@@ -126,7 +126,7 @@ input[type=url]{max-width:100%!important}
     <label>Serveradress<br><input type="url" name="url" value="https://caldav.soverin.net" required></label>
     <label>Användarnamn<br><input name="user" required autocomplete="off"></label>
     <label>Lösenord<br><input type="password" name="password" required autocomplete="new-password"></label>
-    {{ color_selects({}) }}
+    {{ color_selects({}, mixes) }}
     <button>Lägg till</button>
   </form>
   </div>
@@ -148,7 +148,7 @@ input[type=url]{max-width:100%!important}
     <div data-screen="{{ key }}">
       {% for part, label in parts.items() %}
       <label>{{ label }}<br><select form="settings" name="{{ key }}_{{ part }}">
-        {% for c in value[1] + (["pattern"] if part == "grey" else []) %}<option value="{{ c }}" {{ "selected" if config.colors[key][part] == c }}>{{ names[c] }}</option>{% endfor %}
+        {% for c in value[1] + (mixes[key] if part in zones else []) %}<option value="{{ c }}" {{ "selected" if config.colors[key][part] == c }}>{{ names[c] }}</option>{% endfor %}
       </select></label>
       {% endfor %}
     </div>

@@ -138,19 +138,30 @@ for screen in render.SCREENS:
     r = c.get("/bild.png?skarm=" + screen); assert r.status_code == 200
     (tmp / f"{screen}.png").write_bytes(r.data)
     pathlib.Path(f"{tempfile.gettempdir()}/homedash-{screen}.png").write_bytes(r.data)
-# Alla färger ska gå att välja, även vitt, och rutmönstret för Grey zone
+# Alla färger ska gå att välja: rena för allt, blandningar för ytorna
+assert "orange" in render.mixes("inky6") and render.mixes("bwr") == ["pattern", "pink"]
+ident = store.load()["calendars"][0]["id"]
 for screen, (_, allowed) in render.SCREENS.items():
-    for colour in allowed + ["pattern"]:
+    for colour in render.surfaces(screen):
         data = {"csrf": t, "charge_url": "https://elpris.example/data", "theme": "T-0003", "screen": screen}
         data.update({f"{screen}_{part}": colour for part in render.PARTS})
         c.post("/admin/spara", data=data)
         saved = store.load()["colors"][screen]
-        assert saved["grey"] == colour and (colour == "pattern" or saved["pris"] == colour), saved
-        for fitness, fatigue in ((50.0, 50.0), (50.0, 60.0)):
-            sample = {"last": None, "note": "-", "stale": None, "form": {"fitness": fitness, "fatigue": fatigue, "label": "0",
-                      "key": "grey" if fitness == fatigue else "optimal", "zone": "Zon"}}
-            render.draw_dashboard(store.load(), screen, sources.price(store.load()), sources.weather(store.load()),
-                                  sample, calendars.today(store.load()), sources.theme(store.load()))
+        assert all(saved[z] == colour for z in render.ZONES), saved
+        assert (saved["pris"] == colour) == (colour in allowed) or colour in render.MIXES, saved
+        assert saved["pris"] in allowed, saved
+        c.post(f"/admin/kalender/{ident}", data={"csrf": t, f"color_{screen}": colour})
+        assert store.load()["calendars"][0]["colors"][screen] == colour
+        for key in ("grey", "optimal"):
+            sample = {"last": None, "note": "-", "stale": None,
+                      "form": {"fitness": 50.0, "fatigue": 50.0, "label": "0", "key": key, "zone": "Zon"}}
+            image = render.draw_dashboard(store.load(), screen, sources.price(store.load()), sources.weather(store.load()),
+                                          sample, calendars.today(store.load()), sources.theme(store.load()))
+            used = {col for _, col in image.getcolors(100)}
+            assert used <= {render.RGB[x] for x in allowed}, used
+            if colour == "orange":
+                image.save(pathlib.Path(tempfile.gettempdir(), "homedash-orange.png"))
+assert "Orange (röd + gul)" in c.get("/admin").text
 c.post("/admin/uppdatera", data={"csrf": t})
 assert (tmp / "update-request").exists()
 assert training.zone(-31)[0] == "risk" and training.zone(21)[0] == "transition" and training.zone(0)[0] == "grey"

@@ -19,7 +19,39 @@ SCREENS = {
     "inky6": ("Sex färger (Inky)", ["black", "white", "red", "yellow", "green", "blue"]),
     "bwr": ("Röd/svart/vit", ["black", "white", "red"]),
 }
-COLOR_NAMES = {"white": "Vit", "pattern": "Rutmönster (grått)", "black": "Svart", "red": "Röd", "yellow": "Gul", "green": "Grön", "blue": "Blå"}
+COLOR_NAMES = {"orange": "Orange (röd + gul)", "purple": "Lila (röd + blå)", "turquoise": "Turkos (blå + grön)",
+               "lightblue": "Ljusblå (blå + vit)", "pink": "Rosa (röd + vit)", "white": "Vit", "pattern": "Rutmönster (grått)", "black": "Svart", "red": "Röd", "yellow": "Gul", "green": "Grön", "blue": "Blå"}
+# Blandningar: två färger i rutmönster. Bara för ytor, liten text blir grynig.
+MIXES = {
+    "pattern": ("black", "white"), "orange": ("red", "yellow"), "purple": ("red", "blue"),
+    "turquoise": ("blue", "green"), "lightblue": ("blue", "white"), "pink": ("red", "white"),
+}
+ZONES = ("transition", "fresh", "grey", "optimal", "risk")
+
+
+def mixes(screen):
+    """Blandningar som går att göra med skärmens färger."""
+    return [name for name, pair in MIXES.items() if set(pair) <= set(SCREENS[screen][1])]
+
+
+def surfaces(screen):
+    return SCREENS[screen][1] + mixes(screen)
+
+
+def area(draw, box, name):
+    """Fyller en yta med en ren färg eller en blandning, med svart ram."""
+    left, top, right, bottom = box
+    if name in MIXES:
+        first, second = (RGB[c] for c in MIXES[name])
+        for x in range(left, right + 1, 2):
+            for y in range(top, bottom + 1, 2):
+                fill = first if (x - left + y - top) % 4 == 0 else second
+                draw.rectangle((x, y, min(x + 1, right), min(y + 1, bottom)), fill=fill)
+        draw.rectangle(box, outline=RGB["black"])
+    else:
+        draw.rectangle(box, fill=RGB[name], outline=RGB["black"])
+
+
 PARTS = {
     "rubriker": "Rubriker", "pris": "Laddpriset", "vader": "Vädret",
     "transition": "Formzon Transition", "fresh": "Formzon Fresh", "grey": "Formzon Grey zone",
@@ -138,20 +170,14 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
             text(24, 356, f"Fitness {number(form['fitness'])}   Fatigue {number(form['fatigue'])}",
                  "body", 20, black, 360)
             text(24, 384, f"Form {form['label']}", "body", 20, black, 360)
-            fill = color[form["key"]]
             box = (24, 414, 376, 454)
-            if form["key"] == "grey" and chosen.get("grey") == "pattern":
-                # rutmönster i stället för grått
-                for x in range(box[0], box[2], 4):
-                    for y in range(box[1], box[3], 4):
-                        draw.rectangle((x, y, x + 1, y + 1), fill=black)
-                        draw.rectangle((x + 2, y + 2, x + 3, y + 3), fill=black)
+            name = chosen.get(form["key"])
+            if name not in surfaces(screen):
+                name = "black"
+            area(draw, box, name)
+            if name in MIXES:  # vit platta så att namnet går att läsa på mönstret
                 draw.rectangle((110, 418, 290, 450), fill=RGB["white"])
-                ink = black
-            else:
-                draw.rectangle(box, fill=fill, outline=black, width=2)
-                light = (RGB["white"], RGB["yellow"], RGB["green"])
-                ink = black if fill in light else RGB["white"]
+            ink = black if name in MIXES or name in ("white", "yellow", "green") else RGB["white"]
             zone = font("heading", 24)
             draw.text((200 - draw.textlength(form["zone"], font=zone) / 2, 420), form["zone"],
                       font=zone, fill=ink)
@@ -180,8 +206,8 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
                 text(424, y, row, kind, 18, color["rubriker"] if row == "Imorgon" else black, 352)
             else:
                 chosen_color = row["colors"].get(screen)
-                mark = RGB[chosen_color] if chosen_color in allowed else black
-                draw.rectangle((424, y + 3, 432, y + 23), fill=mark, outline=black)
+                area(draw, (424, y + 3, 434, y + 23),
+                     chosen_color if chosen_color in surfaces(screen) else "black")
                 text(440, y, row["time"], "heading", 18, black, 70)
                 text(516, y, row["title"], "body", 20, black, 260)
             y += 30
