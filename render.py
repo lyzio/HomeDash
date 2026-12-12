@@ -58,6 +58,13 @@ def number(value, decimals=0):
     return "0" if text == "-0" else text
 
 
+def date_text(moment):
+    days = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]
+    months = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti",
+              "september", "oktober", "november", "december"]
+    return f"{days[moment.weekday()]} {moment.day} {months[moment.month - 1]}"
+
+
 def draw_dashboard(config, screen, price, weather, training, agenda, theme):
     image = Image.new("RGB", SIZE, RGB["white"])
     draw = ImageDraw.Draw(image)
@@ -81,10 +88,7 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
         draw.text((x, y), content, font=f, fill=fill)
 
     moment = sources.now()
-    days = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]
-    months = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti",
-              "september", "oktober", "november", "december"]
-    date = f"{days[moment.weekday()]} {moment.day} {months[moment.month - 1]}"
+    date = date_text(moment)
     text(24, 14, date, "heading", 32, color["rubriker"], 560)
     text(660, 20, f"kl {moment:%H:%M}", "body", 24, black, 120)
     draw.line((24, 62, 776, 62), fill=black, width=3)

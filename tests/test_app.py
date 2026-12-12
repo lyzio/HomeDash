@@ -111,6 +111,8 @@ for word in ("Distanspass", "1 h 30 min", "42,0 km", "-20 %", "Optimal", "TandlÃ
     assert word in page, word
 assert "IgÃ¥rgrej" not in page
 admin = c.get("/admin").text
+assert "/bild.png" in admin and "/bild.png" not in page
+pathlib.Path(tempfile.gettempdir(), "homedash.html").write_text(page)
 for secret in ("nyckel123", "hemlig.ics", "hemligt-losen"):
     assert secret not in admin, secret
 assert "Jobb" in admin and "9.9.9" in admin

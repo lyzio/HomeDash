@@ -54,16 +54,17 @@ def logged_in(view):
     return wrapper
 
 
+WEB_MARKS = {"red": "#ff6b6b", "yellow": "#ffd23f", "green": "#4cd97b", "blue": "#5aa9ff"}
+
+
 @app.get("/")
 def index():
     config = store.load()
-    screen = request.args.get("skarm", config["screen"])
-    if screen not in render.SCREENS:
-        screen = config["screen"]
-    return render_template("index.html", price=sources.price(config),
-                           weather=sources.weather(config), screen=screen,
+    return render_template("index.html", date=render.date_text(sources.now()),
+                           marks=WEB_MARKS, price=sources.price(config),
+                           weather=sources.weather(config), screen=config["screen"],
                            training=training.summary(config), agenda=calendars.today(config),
-                           screens=render.SCREENS, number=render.number)
+                           number=render.number)
 
 
 @app.get("/bild.png")
@@ -133,6 +134,8 @@ def admin():
     }
     return render_template("admin.html", config=config, places=places, query=query,
                            fields=fields, update=updates.status(),
+                           preview=request.args.get("skarm") if request.args.get("skarm")
+                           in render.SCREENS else config["screen"],
                            screens=render.SCREENS, parts=render.PARTS,
                            names=render.COLOR_NAMES)
 

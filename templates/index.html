@@ -1,37 +1,69 @@
 {% extends "base.html" %}
+{% block head %}
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+body{max-width:none;min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;
+  padding:max(16px,env(safe-area-inset-top)) 18px 12px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+header h1{margin:0;font-size:clamp(24px,3.4vw,42px)}
+#clock{font-size:clamp(32px,5vw,64px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+main{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+main section{margin:0;padding:16px 22px;border-radius:18px;font-size:clamp(16px,1.9vw,22px);overflow-wrap:anywhere}
+h2{margin:0 0 6px;font-size:1em;color:{{ theme.primary }}}
+p{margin:6px 0}
+.big{font-size:clamp(48px,7.5vw,96px);line-height:1.1}
+.badge{display:block;text-align:center;border-radius:12px;padding:8px;font-weight:700;color:#000}
+.transition{background:#ffd23f}.fresh{background:#5aa9ff}.grey{background:#b8c0c8}.optimal{background:#4cd97b}.risk{background:#ff6b6b}
+.event{display:flex;gap:12px;align-items:baseline;border-left:6px solid;padding-left:10px;margin:10px 0}
+.event b{min-width:4em}.past{opacity:.5}
+footer{display:flex;justify-content:space-between;font-size:13px;opacity:.7}
+@media (max-width:640px){main{grid-template-columns:1fr}}
+</style>
+{% endblock %}
 {% block content %}
-<h1>Dashboard</h1>
+<header><h1>{{ date }}</h1><div id="clock"></div></header>
+<main>
 <section>
   <h2>{{ price.title }}</h2>
   {% if price.error %}<p>{{ price.error }}</p>{% else %}
-  <p class="big">{{ number(price.kr, 2) }} kr</p><p>{{ price.name }}</p>{% if price.stale %}<p><small>{{ price.stale }}</small></p>{% endif %}{% endif %}
+  <p class="big">{{ number(price.kr, 2) }} kr</p><p>{{ price.name }}</p>
+  {% if price.stale %}<p><small>{{ price.stale }}</small></p>{% endif %}{% endif %}
 </section>
 <section>
   <h2>Vädret{% if weather.place %} i {{ weather.place }}{% endif %}</h2>
   {% if weather.error %}<p>{{ weather.error }}</p>{% else %}
   <p class="big">{{ number(weather.temp) }}°</p>
-  <p>{{ weather.text }}. Resten av dagen {{ number(weather.low) }}° till {{ number(weather.high) }}°.<br>
-  Vind {{ number(weather.wind) }} m/s, nederbörd {{ number(weather.rain, 1) }} mm.</p>{% endif %}
-  <p><small>Väder: SMHI{% if weather.stale %}. {{ weather.stale }}{% endif %}</small></p>
+  <p>{{ weather.text }}</p>
+  <p>{{ number(weather.low) }}° till {{ number(weather.high) }}° · {{ number(weather.wind) }} m/s · {{ number(weather.rain, 1) }} mm</p>
+  {% if weather.stale %}<p><small>{{ weather.stale }}</small></p>{% endif %}{% endif %}
 </section>
 <section>
   <h2>Träning</h2>
   {% if training.error %}<p>{{ training.error }}</p>{% else %}
     {% if training.last %}<p><strong>{{ training.last.name }}</strong><br>{{ training.last.details }}</p>{% else %}<p>{{ training.note }}</p>{% endif %}
-    {% if training.form %}<p>Fitness {{ number(training.form.fitness) }}, fatigue {{ number(training.form.fatigue) }}, form {{ training.form.label }}: <strong>{{ training.form.zone }}</strong></p>{% endif %}
+    {% if training.form %}<p>Fitness {{ number(training.form.fitness) }} · Fatigue {{ number(training.form.fatigue) }} · Form {{ training.form.label }}</p>
+    <p class="badge {{ training.form.key }}">{{ training.form.zone }}</p>{% endif %}
     {% if training.stale %}<p><small>{{ training.stale }}</small></p>{% endif %}
   {% endif %}
 </section>
 <section>
   <h2>Idag</h2>
   {% if agenda.error %}<p>{{ agenda.error }}</p>{% else %}
-    {% for e in agenda.events %}<p>{{ e.time }} {{ e.title }} <small>({{ e.calendar }})</small></p>{% else %}<p>Inget planerat</p>{% endfor %}
+    {% for e in agenda.events %}
+    <div class="event {{ 'past' if e.past }}" style="border-color:{{ marks.get(e.colors.get(screen), theme.text) }}"><b>{{ e.time }}</b><span>{{ e.title }}</span></div>
+    {% else %}<p>Inget planerat</p>{% endfor %}
     {% if agenda.note %}<p><small>{{ agenda.note }}</small></p>{% endif %}
   {% endif %}
 </section>
-<h2>Så ser e-ink ut</h2>
-<p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>
-<img src="{{ url_for('image', skarm=screen) }}" width="800" height="480" alt="Förhandsvisning av e-ink">
-<p><a href="{{ url_for('admin') }}">Admin</a></p>
-<script>setTimeout(() => location.reload(), 600000);</script>
+</main>
+<footer><span>Väder: SMHI</span><a href="{{ url_for('admin') }}">Admin</a></footer>
+<script>
+const clock = () => document.getElementById('clock').textContent =
+  new Date().toLocaleTimeString('sv-SE', {hour: '2-digit', minute: '2-digit'});
+clock(); setInterval(clock, 1000);
+// ladda bara om när servern svarar, så att sidan inte blir tom om nätet är nere
+setInterval(() => fetch(location.href, {cache: 'no-store'})
+  .then(r => r.ok && location.reload()).catch(() => {}), 300000);
+</script>
 {% endblock %}
