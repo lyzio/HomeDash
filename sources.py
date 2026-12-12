@@ -10,7 +10,6 @@ import requests
 import store
 
 TZ = ZoneInfo("Europe/Stockholm")
-THEME_BASE = "https://brand.lyzio.net/api/teman/"
 SMHI = ("https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/"
         "geotype/point/lon/{lon:.4f}/lat/{lat:.4f}/data.json")
 GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
@@ -175,8 +174,9 @@ def theme(config):
         "bg": "#1E272E", "text": "#D2DAE2", "primary": "#F53B57", "panel": "#26323A",
         "heading": None, "body": None,
     }
-    number = config["theme"]
-    url = THEME_BASE + number
+    url = config["theme_url"]
+    if not url:
+        return result
     data, _, _ = cached("theme", url, lambda: get_json(url), 3600)
     if not isinstance(data, dict):
         return result

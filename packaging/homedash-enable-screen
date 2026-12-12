@@ -1,0 +1,17 @@
+#!/bin/sh
+# Slår på det Pi:n behöver för skärmen. Kör: sudo homedash-enable-screen inky|waveshare
+set -eu
+CONFIG=/boot/firmware/config.txt
+[ "$(id -u)" = "0" ] || { echo "Kör med sudo"; exit 1; }
+case "${1:-}" in
+    inky|waveshare) ;;
+    *) echo "Användning: sudo homedash-enable-screen inky|waveshare"; exit 1 ;;
+esac
+cp "$CONFIG" "$CONFIG.homedash-backup"
+sed -i '/^# >>> homedash$/,/^# <<< homedash$/d' "$CONFIG"
+raspi-config nonint do_spi 0
+if [ "$1" = "inky" ]; then
+    raspi-config nonint do_i2c 0   # Inky känns igen över I2C
+    printf '# >>> homedash\n[all]\ndtoverlay=spi0-0cs\n# <<< homedash\n' >> "$CONFIG"
+fi
+echo "Klart. Starta om med: sudo reboot"

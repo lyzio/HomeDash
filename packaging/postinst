@@ -1,5 +1,11 @@
 #!/bin/sh
 set -e
+# grupperna finns redan på Raspberry Pi OS, men tjänsten startar inte utan dem
+if [ "$1" = "configure" ]; then
+    for group in spi gpio i2c; do
+        getent group "$group" >/dev/null || groupadd --system "$group"
+    done
+fi
 if [ "$1" = "configure" ] && [ -d /run/systemd/system ]; then
     systemctl daemon-reload
     systemctl enable homedash.service

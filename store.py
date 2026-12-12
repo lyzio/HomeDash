@@ -17,7 +17,8 @@ DEFAULTS = {
     "price_title": "Billigaste laddningen idag",
     "price_path": "best.today.kr",
     "name_path": "best.today.name",
-    "theme": "T-0003",
+    "theme_url": "",
+    "display": "",
     "place": None,
     "screen": "inky6",
     "intervals_key": "",
@@ -53,6 +54,9 @@ def load():
         config = json.loads(json.dumps(DEFAULTS))
         saved = read_json(CONFIG, {})
         colors = saved.pop("colors", {})
+        # tidigare sparades bara temanumret, så gör om det till en hel länk
+        if "theme_url" not in saved and saved.get("theme"):
+            saved["theme_url"] = "https://brand.lyzio.net/api/teman/" + saved["theme"]
         config.update(saved)
         for screen, parts in colors.items():
             config["colors"].setdefault(screen, {}).update(parts)

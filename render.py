@@ -97,7 +97,7 @@ def date_text(moment):
     return f"{days[moment.weekday()]} {moment.day} {months[moment.month - 1]}"
 
 
-def draw_dashboard(config, screen, price, weather, training, agenda, theme):
+def draw_dashboard(config, screen, price, weather, training, agenda, theme, clock="nu"):
     image = Image.new("RGB", SIZE, RGB["white"])
     draw = ImageDraw.Draw(image)
     draw.fontmode = "1"  # ingen kantutjämning, e-ink har bara rena färger
@@ -125,7 +125,9 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
     moment = sources.now()
     date = date_text(moment)
     text(24, 14, date, "heading", 32, color["rubriker"], 560)
-    text(660, 20, f"kl {moment:%H:%M}", "body", 24, black, 120)
+    if clock:
+        label = f"kl {moment:%H:%M}" if clock == "nu" else clock
+        text(620, 20, label, "body", 22, black, 160)
     draw.line((24, 62, 776, 62), fill=black, width=3)
     draw.line((400, 74, 400, 468), fill=black, width=2)
     draw.line((24, 260, 776, 260), fill=black, width=2)
@@ -216,10 +218,14 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme):
     return image
 
 
+def gather(config):
+    """All data till bilden, i den ordning draw_dashboard vill ha den."""
+    return (sources.price(config), sources.weather(config), training.summary(config),
+            calendars.today(config), sources.theme(config))
+
+
 def png(config, screen):
-    image = draw_dashboard(config, screen, sources.price(config), sources.weather(config),
-                           training.summary(config), calendars.today(config),
-                           sources.theme(config))
+    image = draw_dashboard(config, screen, *gather(config))
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     buffer.seek(0)

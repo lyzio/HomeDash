@@ -5,6 +5,7 @@ After=network-online.target
 
 [Service]
 DynamicUser=yes
+SupplementaryGroups=spi gpio i2c
 StateDirectory=homedash
 StateDirectoryMode=0700
 Environment=HOMEDASH_DATA=/var/lib/homedash

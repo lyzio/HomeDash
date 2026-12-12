@@ -36,7 +36,7 @@ t = token("/login")
 assert c.post("/login", data={"csrf": t, "pin": "1234", "pin2": "1234"}).status_code == 302
 assert "Testby" in c.get("/admin?ort=test").text
 c.post("/admin/ort", data={"csrf": t, "name": "Testby", "lat": "59", "lon": "18"})
-c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme": "t-0003", "screen": "inky6", "inky6_pris": "green", "bwr_pris": "red"})
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme_url": "", "screen": "inky6", "inky6_pris": "green", "bwr_pris": "red"})
 page = c.get("/").text
 assert "4,42 kr" in page and "Snöfall" in page and "Testby" in page, page
 for screen, allowed in render.SCREENS.items():
@@ -49,7 +49,7 @@ admin = c.get("/admin").text
 assert "best.today.kr = 4.423" in admin and "best.today.name = Testladdaren" in admin
 fake["elpris"]["best"]["tomorrow"] = {"kr": 1.5, "name": "Annan"}
 for f in tmp.glob("cache_price.json"): f.unlink()
-c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme": "T-0003", "price_title": "Imorgon", "price_path": "best.tomorrow.kr", "name_path": "best.tomorrow.name"})
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme_url": "", "price_title": "Imorgon", "price_path": "best.tomorrow.kr", "name_path": "best.tomorrow.name"})
 page = c.get("/").text
 assert "Imorgon" in page and "1,50 kr" in page and "Annan" in page
 
@@ -104,7 +104,7 @@ def dav(method, url, **kw):
 requests.get, requests.request = get2, dav
 sources._retry_after.clear()
 for f in tmp.glob("cache_*.json"): f.unlink()
-c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme": "T-0003", "intervals_key": "nyckel123", "form_mode": "percent"})
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme_url": "https://brand.example/t", "intervals_key": "nyckel123", "form_mode": "percent"})
 c.post("/admin/kalender", data={"csrf": t, "kind": "ics", "name": "Google", "url": "https://cal.example/hemlig.ics", "color_inky6": "blue"})
 c.post("/admin/kalender", data={"csrf": t, "kind": "caldav", "name": "Soverin", "url": "https://caldav.example.net", "user": "u", "password": "hemligt-losen", "color_inky6": "red"})
 page = c.get("/").text
@@ -129,7 +129,7 @@ class Fields(HTMLParser):
         a = dict(attrs)
         if a.get("form") == "settings" and a.get("name"): s.names.add(a["name"])
 Fields().feed(admin)
-assert {"charge_url", "theme", "price_title", "price_path", "name_path", "intervals_key", "form_mode", "screen", "inky6_pris", "bwr_risk"} <= Fields.names, Fields.names
+assert {"charge_url", "theme_url", "display", "price_title", "price_path", "name_path", "intervals_key", "form_mode", "screen", "inky6_pris", "bwr_risk"} <= Fields.names, Fields.names
 pathlib.Path(tempfile.gettempdir(), "homedash.html").write_text(page)
 for secret in ("nyckel123", "hemlig.ics", "hemligt-losen"):
     assert secret not in admin, secret
@@ -143,7 +143,7 @@ assert "orange" in render.mixes("inky6") and render.mixes("bwr") == ["pattern", 
 ident = store.load()["calendars"][0]["id"]
 for screen, (_, allowed) in render.SCREENS.items():
     for colour in render.surfaces(screen):
-        data = {"csrf": t, "charge_url": "https://elpris.example/data", "theme": "T-0003", "screen": screen}
+        data = {"csrf": t, "charge_url": "https://elpris.example/data", "theme_url": "", "screen": screen}
         data.update({f"{screen}_{part}": colour for part in render.PARTS})
         c.post("/admin/spara", data=data)
         saved = store.load()["colors"][screen]
@@ -162,6 +162,32 @@ for screen, (_, allowed) in render.SCREENS.items():
             if colour == "orange":
                 image.save(pathlib.Path(tempfile.gettempdir(), "homedash-orange.png"))
 assert "Orange (röd + gul)" in c.get("/admin").text
+# Ansluten skärm: ritas när något ändrats, men inte i onödan
+import screens, show
+sent = []
+screens.send = lambda display, path: sent.append((display, path.stat().st_size))
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "display": "waveshare75b"})
+assert screens.palette(store.load()) == "bwr"
+screens.tick(store.load()); screens.tick(store.load())
+assert len(sent) == 1, sent
+state = screens.state(); state["time"] -= 400; store.write_json(tmp / "screen_state.json", state)
+screens.tick(store.load()); assert len(sent) == 1  # inget ändrat
+state["signature"] = "gammal"; store.write_json(tmp / "screen_state.json", state)
+screens.tick(store.load()); assert len(sent) == 2
+def broken(display, path): raise RuntimeError("Ingen skärm hittades")
+screens.send = broken
+c.post("/admin/rita", data={"csrf": t}); screens.tick(store.load())
+assert "Ingen skärm hittades" in c.get("/admin").text
+from PIL import Image
+sample = Image.new("RGB", (3, 1), (255, 255, 255)); sample.putpixel((0, 0), (0, 0, 0)); sample.putpixel((1, 0), (255, 0, 0))
+black, red = show.red_black(sample)
+assert [black.getpixel((x, 0)) for x in range(3)] == [0, 255, 255] and [red.getpixel((x, 0)) for x in range(3)] == [255, 0, 255]
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "display": ""})
+# Gammalt temanummer blir en länk
+old = store.load(); raw = json.loads(store.CONFIG.read_text()); raw.pop("theme_url"); raw["theme"] = "T-0007"
+store.CONFIG.write_text(json.dumps(raw))
+assert store.load()["theme_url"].endswith("/teman/T-0007")
+store.save(old)
 c.post("/admin/uppdatera", data={"csrf": t})
 assert (tmp / "update-request").exists()
 assert training.zone(-31)[0] == "risk" and training.zone(21)[0] == "transition" and training.zone(0)[0] == "grey"
@@ -169,6 +195,8 @@ assert not calendars.same_site("https://caldav.example.net", "https://ond.exampl
 assert not calendars.same_site("https://caldav.example.net", "http://caldav.example.net")
 
 # Bakgrundshämtningen sparar allt utan att någon sida öppnas
+for f in tmp.glob("cache_*.json"): f.unlink()
+c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme_url": "https://brand.example/t"})
 for f in tmp.glob("cache_*.json"): f.unlink()
 A.refresh()
 names = {f.name.split("_")[1].split(".")[0] for f in tmp.glob("cache_*.json")}

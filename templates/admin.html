@@ -54,7 +54,7 @@ input[type=url]{max-width:100%!important}
 </section>
 <section>
 <h2>Tema</h2>
-    <label>Temanummer<br><input form="settings" name="theme" value="{{ config.theme }}" pattern="[Tt]-[0-9]{4}" required></label>
+<label>Brandlänk (tema). Lämna tom för standardfärger.<br><input form="settings" type="url" name="theme_url" value="{{ config.theme_url }}" placeholder="https://"></label>
 <p><button form="settings">Spara</button></p>
 </section>
 </div>
@@ -123,7 +123,7 @@ input[type=url]{max-width:100%!important}
   <form method="post" action="{{ url_for('add_calendar') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="caldav">
     <label>Namn<br><input name="name" required></label>
-    <label>Serveradress<br><input type="url" name="url" value="https://caldav.soverin.net" required></label>
+    <label>Serveradress<br><input type="url" name="url" placeholder="https://" required></label>
     <label>Användarnamn<br><input name="user" required autocomplete="off"></label>
     <label>Lösenord<br><input type="password" name="password" required autocomplete="new-password"></label>
     {{ color_selects({}, mixes) }}
@@ -138,6 +138,17 @@ input[type=url]{max-width:100%!important}
   <h2>Så ser e-ink ut</h2>
   <p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>
   <img src="{{ url_for('image', skarm=preview) }}" width="800" height="480" alt="Förhandsvisning av e-ink">
+</section>
+<section>
+    <h2>Ansluten skärm</h2>
+    <label>Skärm<br><select form="settings" name="display">
+      <option value="">Ingen eller annan (hämta /bild.png)</option>
+      {% for key, p in profiles.items() %}<option value="{{ key }}" data-palette="{{ p.palette }}" {{ "selected" if key == config.display }}>{{ p.name }}</option>{% endfor %}
+    </select></label>
+    {% if config.display %}
+      <p>{% if screen_state.error %}Senaste försöket misslyckades: {{ screen_state.error }}{% elif screen_state.time %}Skärmen är ritad.{% else %}Väntar på första ritningen.{% endif %}</p>
+      <form method="post" action="{{ url_for('redraw') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Rita om nu</button></form>
+    {% endif %}
 </section>
 <section>
     <h2>Färger på e-ink</h2>
@@ -189,9 +200,16 @@ open(last);
 document.addEventListener('invalid', e => open(e.target.closest('[data-panel]').dataset.panel), true);
 
 const screenSelect = document.querySelector('select[name=screen]');
-const show = () => document.querySelectorAll('[data-screen]').forEach(
-  d => d.hidden = d.dataset.screen !== screenSelect.value);
+const displaySelect = document.querySelector('select[name=display]');
+const show = () => {
+  // en ansluten skärm bestämmer själv vilka färger som gäller
+  const forced = displaySelect.selectedOptions[0].dataset.palette;
+  screenSelect.closest('label').hidden = !!forced;
+  document.querySelectorAll('[data-screen]').forEach(
+    d => d.hidden = d.dataset.screen !== (forced || screenSelect.value));
+};
 screenSelect.addEventListener('change', show);
+displaySelect.addEventListener('change', show);
 show();
 </script>
 {% endblock %}

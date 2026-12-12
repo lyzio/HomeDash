@@ -13,6 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import calendars
 import render
+import screens
 import sources
 import store
 import training
@@ -65,7 +66,7 @@ def index():
     config = store.load()
     return render_template("index.html", date=render.date_text(sources.now()),
                            marks=WEB_MARKS, price=sources.price(config),
-                           weather=sources.weather(config), screen=config["screen"],
+                           weather=sources.weather(config), screen=screens.palette(config),
                            training=training.summary(config), agenda=calendars.today(config),
                            number=render.number)
 
@@ -73,7 +74,7 @@ def index():
 @app.get("/bild.png")
 def image():
     config = store.load()
-    screen = request.args.get("skarm", config["screen"])
+    screen = request.args.get("skarm", screens.palette(config))
     if screen not in render.SCREENS:
         abort(404)
     response = send_file(render.png(config, screen), mimetype="image/png")
@@ -138,7 +139,8 @@ def admin():
     return render_template("admin.html", config=config, places=places, query=query,
                            fields=fields, update=updates.status(),
                            preview=request.args.get("skarm") if request.args.get("skarm")
-                           in render.SCREENS else config["screen"],
+                           in render.SCREENS else screens.palette(config),
+                           profiles=screens.PROFILES, screen_state=screens.state(),
                            screens=render.SCREENS, parts=render.PARTS,
                            names=render.COLOR_NAMES,
                            mixes={k: render.mixes(k) for k in render.SCREENS},
@@ -167,7 +169,8 @@ def save_place():
 @logged_in
 def save_settings():
     url = request.form.get("charge_url", "").strip()
-    theme = request.form.get("theme", "").strip().upper()
+    theme_url = request.form.get("theme_url", "").strip()
+    display = request.form.get("display")
     screen = request.form.get("screen")
     with store.LOCK:
         config = store.load()
@@ -175,10 +178,14 @@ def save_settings():
             flash("Laddlänken måste börja med http:// eller https://")
         else:
             config["charge_url"] = url
-        if re.fullmatch(r"T-[0-9]{4}", theme):
-            config["theme"] = theme
+        if theme_url and not theme_url.startswith("https://"):
+            flash("Brandlänken måste börja med https://")
         else:
-            flash("Temanumret ska se ut som T-0003.")
+            config["theme_url"] = theme_url
+        if display is not None and (display == "" or display in screens.PROFILES):
+            if display != config["display"]:
+                screens.force()
+            config["display"] = display
         title = request.form.get("price_title", "").strip()[:60]
         config["price_title"] = title or store.DEFAULTS["price_title"]
         for field in ("price_path", "name_path"):
@@ -268,6 +275,14 @@ def change_calendar(ident):
     return redirect(url_for("admin"))
 
 
+@app.post("/admin/rita")
+@logged_in
+def redraw():
+    screens.force()
+    flash("Skärmen ritas om inom någon minut.")
+    return redirect(url_for("admin"))
+
+
 @app.post("/admin/uppdatera")
 @logged_in
 def update():
@@ -293,6 +308,16 @@ def refresh_forever():
         time.sleep(60)  # hur ofta varje källa verkligen hämtas styrs av dess cache
 
 
+def draw_forever():
+    while True:
+        try:
+            screens.tick(store.load())
+        except Exception:
+            app.logger.exception("Kunde inte rita skärmen")
+        time.sleep(60)
+
+
 if __name__ == "__main__":
     threading.Thread(target=refresh_forever, daemon=True).start()
+    threading.Thread(target=draw_forever, daemon=True).start()
     app.run(host="0.0.0.0", port=int(os.environ.get("HOMEDASH_PORT", "8080")), threaded=True)
