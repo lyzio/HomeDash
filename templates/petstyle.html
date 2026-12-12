@@ -16,4 +16,14 @@
 @keyframes flapr{50%{transform:rotate(-18deg)}}
 @keyframes blink{0%,44%,52%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
 @media (prefers-reduced-motion:reduce){.figure *{animation:none!important}}
+main .pet{container-type:size}
+.petin{display:contents}
+@container (min-aspect-ratio:5/4){
+  .petin{display:grid;grid-template-columns:38% minmax(0,1fr);grid-template-rows:1fr auto auto;gap:8px 12px;width:100%;height:100%;align-items:center;justify-items:center}
+  .petin > *{grid-column:2}
+  .petin > .figure{grid-column:1;grid-row:1/span 3;height:100%}
+  .petin .bubble{margin:0}
+  .petin .bubble:after{display:none}
+  .petin .bar{margin-bottom:4px}
+}
 </style>

@@ -23,6 +23,11 @@ I **Admin** väljer du vilket fält i laddningens JSON som blir pris och namn, o
 
 Inställningar och senast hämtad data ligger i `/var/lib/homedash` och finns kvar vid uppdatering och om nätet går ner.
 
+## Rutor
+
+Under Admin → Allmänt väljer du två till fem rutor (laddpris, väder, träning, kalender, Hermes) och
+ordningen. Samma upplägg gäller på webben och e-ink.
+
 ## Gubben Hermes
 
 Gå till `http://<din-pi>/pet` och lägg ett ägg. Sidan kräver ingen pinkod.

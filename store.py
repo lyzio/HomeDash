@@ -22,6 +22,7 @@ DEFAULTS = {
     "place": None,
     "screen": "inky6",
     "size": "800x480",
+    "layout": ["price", "weather", "training", "calendar", "pet"],
     "intervals_key": "",
     "form_mode": "percent",
     "calendars": [],

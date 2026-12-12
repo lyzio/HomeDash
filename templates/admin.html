@@ -34,6 +34,16 @@ input[type=url]{max-width:100%!important}
 </nav>
 <div data-panel="allmant">
 <section>
+  <h2>Rutor på dashboarden</h2>
+  <p>Två till fem, samma på webben och e-ink. Med tre blir ruta 1 hög till vänster, med fem blir ruta 5 hög till höger. Hermes visas när ägget är lagt.</p>
+  {% for n in range(1, 6) %}
+  <label>Ruta {{ n }}<br><select form="settings" name="box{{ n }}">
+    <option value="">Ingen</option>
+    {% for key, label in sections.items() %}<option value="{{ key }}" {{ "selected" if config.layout[n - 1:n] == [key] }}>{{ label }}</option>{% endfor %}
+  </select></label>
+  {% endfor %}
+</section>
+<section>
   <h2>Ort</h2>
   <p>Nu: {{ config.place.name if config.place else "ingen vald" }}</p>
   <form method="get">

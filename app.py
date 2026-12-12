@@ -67,11 +67,12 @@ WEB_MARKS = {"red": "#ff6b6b", "yellow": "#ffd23f", "green": "#4cd97b", "blue": 
 @app.get("/")
 def index():
     config = store.load()
-    return render_template("index.html", date=render.date_text(sources.now()),
+    pet_now = petview.view(config)
+    return render_template("index.html", shown=render.boxes(config, bool(pet_now)), date=render.date_text(sources.now()),
                            marks=WEB_MARKS, price=sources.price(config),
                            weather=sources.weather(config), screen=screens.palette(config),
                            training=training.summary(config), agenda=calendars.today(config),
-                           number=render.number, pet=petview.view(config))
+                           number=render.number, pet=pet_now)
 
 
 @app.get("/pet")
@@ -160,7 +161,7 @@ def admin():
                            preview=request.args.get("skarm") if request.args.get("skarm")
                            in render.SCREENS else screens.palette(config),
                            profiles=screens.PROFILES, screen_state=screens.state(),
-                           size=screens.size(config), sizes=render.SIZES,
+                           size=screens.size(config), sizes=render.SIZES, sections=render.SECTIONS,
                            screens=render.SCREENS, parts=render.PARTS,
                            names=render.COLOR_NAMES,
                            mixes={k: render.mixes(k) for k in render.SCREENS},
@@ -221,6 +222,14 @@ def save_settings():
             config["form_mode"] = request.form["form_mode"]
         if screen in render.SCREENS:
             config["screen"] = screen
+        if "box1" in request.form:
+            picked = [request.form.get(f"box{n}") for n in range(1, 6)]
+            picked = list(dict.fromkeys(k for k in picked if k in render.SECTIONS))  # utan dubbletter
+            if len(picked) < 2:
+                flash("Välj minst två olika rutor.")
+            elif picked != config["layout"]:
+                config["layout"] = picked
+                screens.force()
         if request.form.get("size") in render.SIZES:
             config["size"] = request.form["size"]
         for key, (_, allowed) in render.SCREENS.items():

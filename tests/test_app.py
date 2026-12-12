@@ -223,3 +223,32 @@ c.post("/logout", data={"csrf": t}); t = token("/login")
 for _ in range(5): c.post("/login", data={"csrf": t, "pin": "0000"})
 assert "För många" in c.post("/login", data={"csrf": t, "pin": "1234"}).text
 print("ALLA TESTER OK")
+
+# Valbara rutor: två till fem, på webben och e-ink
+import app, pet
+requests.get = get2
+c.post("/logout", data={"csrf": t})
+app.failures.update(count=0, until=0)
+t = token("/login")
+c.post("/login", data={"csrf": t, "pin": "1234"})
+state = pet.egg(sources.now().date()); state.update(hatched=True, growth=20); pet.save(state)
+def choose(*keys):
+    data = {"csrf": t, "charge_url": "https://elpris.example/data"}
+    data.update({f"box{n}": k for n, k in enumerate(list(keys) + [""] * (5 - len(keys)), 1)})
+    return c.post("/admin/spara", data=data, follow_redirects=True).text
+everything = list(render.SECTIONS)
+from PIL import Image
+for count in range(2, 6):
+    for keys in (everything[:count], everything[::-1][:count]):
+        choose(*keys)
+        page = c.get("/").text
+        assert f'class="n{count}"' in page and page.count("<section") == count, (keys, page)
+        for screen, (_, allowed) in render.SCREENS.items():
+            for size in render.SIZES:
+                image = Image.open(io.BytesIO(c.get(f"/bild.png?skarm={screen}&storlek={size}").data))
+                assert {col for _, col in image.getcolors(100)} <= {render.RGB[x] for x in allowed + ["white"]}
+assert "Välj minst två" in choose("price", "price") and len(store.load()["layout"]) == 5
+choose(*everything)
+(tmp / "pet.json").unlink()
+assert 'class="n4"' in c.get("/").text      # utan ägg visas de fyra andra
+print("RUTOR OK")
