@@ -16,6 +16,7 @@ p{margin:6px 0}
 .training{display:flex;flex-direction:column}.training>*{flex:none}
 .badge{margin-top:auto;display:block;text-align:center;border-radius:12px;padding:8px;font-weight:700;color:#000}
 .transition{background:#ffd23f}.fresh{background:#5aa9ff}.grey{background:#b8c0c8}.optimal{background:#4cd97b}.risk{background:#ff6b6b}
+.big{overflow-wrap:anywhere}.news{margin:0;padding:0;list-style:none}.news li{margin:0 0 .45em;line-height:1.35}
 .event{display:flex;gap:12px;align-items:baseline;border-left:6px solid;padding-left:10px;margin:6px 0}
 .event span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .event b{min-width:{{ '3em' if shown|length == 5 else '4em' }}}[hidden]{display:none!important}
@@ -55,6 +56,7 @@ main .pet{height:420px}}
   <p class="big">{{ number(weather.temp) }}°</p>
   <p>{{ weather.text }}</p>
   <p>{{ number(weather.low) }}° till {{ number(weather.high) }}° · {{ number(weather.wind) }} m/s · {{ number(weather.rain, 1) }} mm</p>
+  {% if weather.sun %}<p>Sol upp {{ weather.sun[0] }} · ned {{ weather.sun[1] }}</p>{% endif %}
   {% if weather.stale %}<p><small>{{ weather.stale }}</small></p>{% endif %}{% endif %}
 </section>
 {% elif box == "training" %}
@@ -79,6 +81,31 @@ main .pet{height:420px}}
   {% if agenda.tomorrow %}<div id="tomorrow"><h2>Imorgon</h2>{% for e in agenda.tomorrow %}{{ row(e) }}{% endfor %}</div>{% endif %}
   {% if agenda.note %}<p><small>{{ agenda.note }}</small></p>{% endif %}
   {% endif %}
+</section>
+{% elif box == "spot" %}
+<section>
+  <h2>Spotpris {{ extra.spot.area }}</h2>
+  {% if extra.spot.error %}<p>{{ extra.spot.error }}</p>{% else %}
+  <p class="big">{{ number(extra.spot.now) }} öre</p>
+  <p>Lägst {{ number(extra.spot.low) }} öre kl {{ extra.spot.low_at }}<br>Högst {{ number(extra.spot.high) }} öre kl {{ extra.spot.high_at }}</p>
+  {% if extra.spot.stale %}<p><small>{{ extra.spot.stale }}</small></p>{% endif %}
+  <p><small>Utan moms. <a href="https://www.elprisetjustnu.se">Elpriset just nu.se</a></small></p>{% endif %}
+</section>
+{% elif box == "countdown" or box == "json" %}
+{% set item = extra[box] %}
+<section>
+  <h2>{{ item.title }}</h2>
+  {% if item.error %}<p>{{ item.error }}</p>{% else %}
+  <p class="big">{{ item.big }} {{ item.unit }}</p><p>{{ item.text }}</p>
+  {% if item.date %}<p>{{ item.date }}</p>{% endif %}
+  {% if item.stale %}<p><small>{{ item.stale }}</small></p>{% endif %}{% endif %}
+</section>
+{% elif box == "rss" %}
+<section>
+  <h2>{{ extra.rss.title }}</h2>
+  {% if extra.rss.error %}<p>{{ extra.rss.error }}</p>{% else %}
+  <ul class="news">{% for title in extra.rss["items"] %}<li>{{ title }}</li>{% endfor %}</ul>
+  {% if extra.rss.stale %}<p><small>{{ extra.rss.stale }}</small></p>{% endif %}{% endif %}
 </section>
 {% else %}
 <section class="pet">{% include "petbox.html" %}</section>

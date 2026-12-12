@@ -19,6 +19,7 @@ jobs:
           apt-get install -y python3-flask python3-requests python3-pil python3-icalendar python3-recurring-ical-events fonts-dejavu-core tzdata python3-pip curl ca-certificates
           /usr/bin/python3 tests/test_app.py
           /usr/bin/python3 tests/test_pet.py
+          /usr/bin/python3 tests/test_extras.py
       - name: Bygg .deb
         run: sh packaging/build.sh "0.1.${{ github.run_number }}"
       - name: Installera paketet och prova skärmbiblioteken

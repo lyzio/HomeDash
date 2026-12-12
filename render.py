@@ -7,6 +7,7 @@ import requests
 from PIL import Image, ImageDraw, ImageFont
 
 import calendars
+import extras
 import figure
 import petview
 import sources
@@ -124,7 +125,8 @@ def wrap(draw, content, f, width):
 
 
 SECTIONS = {"price": "Laddpris", "weather": "Väder", "training": "Träning",
-            "calendar": "Kalender", "pet": "Hermes"}
+            "calendar": "Kalender", "pet": "Hermes", "spot": "Spotpris", "countdown": "Nedräkning",
+            "json": "Egen JSON", "rss": "RSS-nyheter"}
 
 
 def boxes(config, has_pet):
@@ -228,7 +230,7 @@ def draw_pet(draw, pet, screen, font, place):
 
 
 def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=None, clock="nu",
-                   size=SIZE):
+                   size=SIZE, extra=None):
     image = Image.new("RGB", size, RGB["white"])
     draw = ImageDraw.Draw(image)
     draw.fontmode = "1"  # ingen kantutjämning, e-ink har bara rena färger
@@ -280,8 +282,11 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=
         for n, row in enumerate(rows):
             text(x + beside, y + 40 + pad + 30 * n, row, "body", 20, black, room)
         text(x, y + 124 + pad, weather["text"], "body", 24, black, width)
+        if weather.get("sun"):
+            up, down = weather["sun"]
+            text(x, y + 153 + pad, f"Sol upp {up}  ned {down}", "body", 16, black, width)
         if weather["stale"]:
-            text(x, y + 160 + pad, weather["stale"], "body", 16, black, width)
+            text(x, y + 172 + pad, weather["stale"], "body", 14, black, width)
 
     def draw_training(x, y, width, bottom):
         text(x, y, "Träning", "heading", 20, color["rubriker"], width)
@@ -349,6 +354,69 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=
         if agenda["note"]:
             text(x, bottom - 10, agenda["note"], "body", 14, black, width)
 
+    def draw_value(x, y, width, bottom, box, big, under, color_name="rubriker"):
+        """Gemensam form: rubrik, ett stort värde och några rader under."""
+        pad = max(0, min(60, (bottom - y - 188) // 3))
+        text(x, y, box["title"], "heading", 20, color["rubriker"], width)
+        if "error" in box:
+            text(x, y + 48 + pad, box["error"], "body", 20, black, width)
+            return
+        fill = color["pris"] if color_name == "pris" else black
+        size = 64
+        while size > 24 and draw.textlength(big, font=font("heading", size)) > width:
+            size -= 2
+        text(x, y + 32 + pad + (64 - size) // 2, big, "heading", size, fill, width)
+        for n, (line, small) in enumerate(under):
+            if line:
+                text(x, y + 112 + pad + 27 * n, line, "body", small, black, width)
+
+    def draw_spot(x, y, width, bottom):
+        data = extra["spot"]
+        box = {"title": f"Spotpris {data.get('area', '')}".strip()}
+        if "error" in data:
+            box["error"] = data["error"]
+            draw_value(x, y, width, bottom, box, "", [])
+            return
+        draw_value(x, y, width, bottom, box, f"{number(data['now'])} öre", [
+            (f"Lägst {number(data['low'])} öre kl {data['low_at']}", 20),
+            (f"Högst {number(data['high'])} öre kl {data['high_at']}", 20),
+            (data["stale"] or "Utan moms. elprisetjustnu.se", 14)], "pris")
+
+    def draw_countdown(x, y, width, bottom):
+        data = extra["countdown"]
+        under = [] if "error" in data else [(data["text"], 24), (data["date"], 18)]
+        draw_value(x, y, width, bottom, data, data.get("big", ""), under)
+
+    def draw_json(x, y, width, bottom):
+        data = extra["json"]
+        if "error" in data:
+            draw_value(x, y, width, bottom, data, "", [])
+            return
+        big = f"{data['big']} {data['unit']}".strip()
+        draw_value(x, y, width, bottom, data, big,
+                   [(data["text"], 24), (data["stale"], 16)], "pris")
+
+    def draw_rss(x, y, width, bottom):
+        data = extra["rss"]
+        text(x, y, data["title"], "heading", 20, color["rubriker"], width)
+        if "error" in data:
+            text(x, y + 36, data["error"], "body", 20, black, width)
+            return
+        line, f = y + 32, font("body", 17)
+        floor = bottom - (18 if data["stale"] else 0)
+        for title in data["items"]:
+            rows = wrap(draw, title, f, width)
+            if len(rows) > 2:
+                rows = [rows[0], rows[1] + "…"]
+            if line + 21 * len(rows) > floor:
+                break
+            for row in rows:
+                text(x, line, row, "body", 17, black, width)
+                line += 21
+            line += 8
+        if data["stale"]:
+            text(x, bottom - 14, data["stale"], "body", 14, black, width)
+
     moment = sources.now()
     text(24, 14, date_text(moment), "heading", 32, color["rubriker"], 560)
     if clock:
@@ -359,12 +427,17 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=
     spots, lines = places(len(shown), size[1])
     for start, stop in lines:
         draw.line((*start, *stop), fill=black, width=2)
-    painters = {"price": draw_price, "weather": draw_weather, "training": draw_training,
+    painters = {"spot": draw_spot, "countdown": draw_countdown, "json": draw_json, "rss": draw_rss,
+                "price": draw_price, "weather": draw_weather, "training": draw_training,
                 "calendar": draw_calendar,
                 "pet": lambda *place: draw_pet(draw, pet, screen, font, place)}
     for key, spot in zip(shown, spots):
         painters[key](*spot)
     return image
+
+
+def extra_data(config):
+    return extras.gather(config, config["layout"])
 
 
 def gather(config):
@@ -374,7 +447,7 @@ def gather(config):
 
 
 def png(config, screen, size=SIZE):
-    image = draw_dashboard(config, screen, *gather(config), size=size)
+    image = draw_dashboard(config, screen, *gather(config), size=size, extra=extra_data(config))
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     buffer.seek(0)

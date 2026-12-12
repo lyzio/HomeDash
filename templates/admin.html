@@ -29,6 +29,7 @@ input[type=url]{max-width:100%!important}
   <button type="button" role="tab" data-tab="laddning">Laddning</button>
   <button type="button" role="tab" data-tab="traning">Träning</button>
   <button type="button" role="tab" data-tab="kalendrar">Kalendrar</button>
+  <button type="button" role="tab" data-tab="flerrutor">Fler rutor</button>
   <button type="button" role="tab" data-tab="eink">E-ink</button>
   <button type="button" role="tab" data-tab="uppdatering">Uppdatering</button>
 </nav>
@@ -142,6 +143,42 @@ input[type=url]{max-width:100%!important}
   </div>
   </div>
 </section>
+</div>
+<div data-panel="flerrutor">
+<p>Välj under Allmänt vilka rutor som ska visas. Spara när du fyllt i.</p>
+<section>
+  <h2>Spotpris</h2>
+  <label>Elområde<br><select form="settings" name="spot_area">
+    <option value="">Inget</option>
+    {% for key, label in areas.items() %}<option value="{{ key }}" {{ "selected" if key == config.spot_area }}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <p><small>Priser utan moms från <a href="https://www.elprisetjustnu.se">Elpriset just nu.se</a>.</small></p>
+</section>
+<section>
+  <h2>Nedräkning</h2>
+  <label>Namn<br><input form="settings" name="countdown_name" value="{{ config.countdown_name }}" maxlength="40"></label>
+  <label>Datum<br><input form="settings" type="date" name="countdown_date" value="{{ config.countdown_date }}"></label>
+</section>
+<section>
+  <h2>Egen JSON</h2>
+  <label>Länk<br><input form="settings" type="url" name="json_url" value="{{ config.json_url }}"></label>
+  <label>Rubrik<br><input form="settings" name="json_title" value="{{ config.json_title }}" maxlength="40"></label>
+  {% if json_fields %}
+    {% for name, label, chosen in [("json_path", "Stort värde", config.json_path), ("json_sub", "Text under", config.json_sub)] %}
+    <label>{{ label }}<br><select form="settings" name="{{ name }}">
+      <option value="">Inget</option>
+      {% for path, value in json_fields %}<option value="{{ path }}" {{ "selected" if path == chosen }}>{{ path }} = {{ value|string|truncate(40) }}</option>{% endfor %}
+    </select></label>
+    {% endfor %}
+  {% else %}<p><small>Spara länken först, så kan du välja fält.</small></p>{% endif %}
+  <label>Enhet, t.ex. kr eller °<br><input form="settings" name="json_unit" value="{{ config.json_unit }}" maxlength="10"></label>
+</section>
+<section>
+  <h2>RSS-nyheter</h2>
+  <label>Länk till flödet<br><input form="settings" type="url" name="rss_url" value="{{ config.rss_url }}"></label>
+  <label>Rubrik (tomt = flödets namn)<br><input form="settings" name="rss_title" value="{{ config.rss_title }}" maxlength="40"></label>
+</section>
+<button form="settings">Spara</button>
 </div>
 <div data-panel="eink">
 <section>

@@ -25,7 +25,8 @@ Inställningar och senast hämtad data ligger i `/var/lib/homedash` och finns kv
 
 ## Rutor
 
-Under Admin → Allmänt väljer du två till fem rutor (laddpris, väder, träning, kalender, Hermes) och
+Under Admin → Allmänt väljer du två till fem rutor (laddpris, väder, träning, kalender, Hermes,
+spotpris, nedräkning, egen JSON, RSS) och
 ordningen. Samma upplägg gäller på webben och e-ink.
 
 ## Gubben Hermes

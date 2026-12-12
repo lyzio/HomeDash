@@ -12,6 +12,7 @@ from flask import (Flask, abort, flash, redirect, render_template, request, send
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import calendars
+import extras
 import petview
 import pet
 import render
@@ -68,7 +69,8 @@ WEB_MARKS = {"red": "#ff6b6b", "yellow": "#ffd23f", "green": "#4cd97b", "blue": 
 def index():
     config = store.load()
     pet_now = petview.view(config)
-    return render_template("index.html", shown=render.boxes(config, bool(pet_now)), date=render.date_text(sources.now()),
+    return render_template("index.html", shown=render.boxes(config, bool(pet_now)),
+                           extra=render.extra_data(config), date=render.date_text(sources.now()),
                            marks=WEB_MARKS, price=sources.price(config),
                            weather=sources.weather(config), screen=screens.palette(config),
                            training=training.summary(config), agenda=calendars.today(config),
@@ -161,7 +163,9 @@ def admin():
                            preview=request.args.get("skarm") if request.args.get("skarm")
                            in render.SCREENS else screens.palette(config),
                            profiles=screens.PROFILES, screen_state=screens.state(),
-                           size=screens.size(config), sizes=render.SIZES, sections=render.SECTIONS,
+                           size=screens.size(config), sizes=render.SIZES, sections=render.SECTIONS, areas=extras.AREAS,
+                           json_fields=list(sources.leaves(extras.json_data(config)[0]))
+                           if extras.json_data(config)[0] is not None else [],
                            screens=render.SCREENS, parts=render.PARTS,
                            names=render.COLOR_NAMES,
                            mixes={k: render.mixes(k) for k in render.SCREENS},
@@ -222,6 +226,26 @@ def save_settings():
             config["form_mode"] = request.form["form_mode"]
         if screen in render.SCREENS:
             config["screen"] = screen
+        if request.form.get("spot_area", "-") in ["", *extras.AREAS]:
+            config["spot_area"] = request.form["spot_area"]
+        for field, limit in (("countdown_name", 40), ("json_title", 40), ("rss_title", 40),
+                             ("json_unit", 10)):
+            if field in request.form:
+                config[field] = request.form[field].strip()[:limit]
+        if "countdown_date" in request.form:
+            wanted = request.form["countdown_date"]
+            if wanted == "" or re.fullmatch(r"\d{4}-\d\d-\d\d", wanted):
+                config["countdown_date"] = wanted
+        for field in ("json_url", "rss_url"):
+            if field in request.form:
+                wanted = request.form[field].strip()
+                if wanted and not re.match(r"https?://", wanted):
+                    flash("Länken måste börja med http:// eller https://")
+                else:
+                    config[field] = wanted
+        for field in ("json_path", "json_sub"):
+            if field in request.form:
+                config[field] = request.form[field][:200]
         if "box1" in request.form:
             picked = [request.form.get(f"box{n}") for n in range(1, 6)]
             picked = list(dict.fromkeys(k for k in picked if k in render.SECTIONS))  # utan dubbletter
@@ -326,7 +350,7 @@ def refresh():
     """Hämtar allt som hunnit bli gammalt, så att det finns sparat även om ingen tittar."""
     config = store.load()
     for source in (sources.price, sources.weather, sources.theme, training.summary,
-                   calendars.today, pet.current):
+                   calendars.today, pet.current, render.extra_data):
         try:
             source(config)
         except Exception:  # en trasig källa får inte stoppa de andra

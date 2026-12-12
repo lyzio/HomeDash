@@ -65,9 +65,10 @@ def tick(config):
     last = state()
     forced = (store.DATA / "screen_force").exists()
     data = render.gather(config)
+    extra = render.extra_data(config)
     screen = profile["palette"]
     # utan klockslag, annars skulle skärmen blinka om varje minut
-    picture = render.draw_dashboard(config, screen, *data, clock=None)
+    picture = render.draw_dashboard(config, screen, *data, clock=None, extra=extra)
     signature = hashlib.sha256(picture.tobytes()).hexdigest()
     age = time.time() - last.get("time", 0)
     if not forced and last.get("display") == display:
@@ -76,7 +77,7 @@ def tick(config):
     (store.DATA / "screen_force").unlink(missing_ok=True)
     path = store.DATA / "screen.png"
     stamp = f"Uppd. {sources.now():%H:%M}"
-    render.draw_dashboard(config, screen, *data, clock=stamp).save(path)
+    render.draw_dashboard(config, screen, *data, clock=stamp, extra=extra).save(path)
     result = {"display": display, "time": time.time(), "signature": signature, "error": ""}
     try:
         send(display, path)

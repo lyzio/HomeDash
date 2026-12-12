@@ -149,7 +149,9 @@ def weather(config):
         result = summarise_weather(data, now())
     except (KeyError, TypeError, ValueError, IndexError):
         return {"error": "Oväntat svar från SMHI", "place": place["name"]}
-    result.update(place=place["name"], stale=stamp(fetched, fresh))
+    import extras  # här, eftersom extras använder den här modulen
+    result.update(place=place["name"], stale=stamp(fetched, fresh),
+                  sun=extras.sun(now().date(), place["lat"], place["lon"]))
     return result
 
 
