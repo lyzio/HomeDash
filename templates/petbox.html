@@ -1,0 +1,4 @@
+{% if pet.line %}<div class="bubble">{{ pet.line }}</div>{% endif %}
+{{ pet.svg|safe }}
+<p>{{ pet.status }}</p>
+<div class="bar" role="img" aria-label="{{ pet.minutes }} av {{ pet.goal }} minuter"><i style="width:{{ (pet.share * 100)|round|int }}%"></i></div>

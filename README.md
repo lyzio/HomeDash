@@ -23,6 +23,23 @@ I **Admin** väljer du vilket fält i laddningens JSON som blir pris och namn, o
 
 Inställningar och senast hämtad data ligger i `/var/lib/homedash` och finns kvar vid uppdatering och om nätet går ner.
 
+## Gubben Hermes
+
+Gå till `http://<din-pi>/pet` och lägg ett ägg. Sidan kräver ingen pinkod.
+
+- En vecka går måndag till söndag. Baren är full vid 90 träningsminuter från Intervals.
+  En manuell matning ger en fjärdedel, högst en per dag.
+- Ägget kläcks en måndag efter minst en vecka. Sedan fyra klarade veckor per stadie, upp till stadie 5.
+- Missad vecka: sur veckan efter, och tillväxten förskjuts två veckor. Två missade veckor i rad: den dör
+  och måste återupplivas för hand (börjar om som ägg).
+- Vacation mode pausar hunger och tillväxt.
+- En fullvuxen gubbe dör av ålder vid nyår, och ett nytt ägg läggs.
+
+För att en liten språkmodell ska skriva meningarna (annars används färdiga):
+
+    curl -LsSf https://llama.app/install.sh | sh     # utan sudo
+    sudo homedash-install-model
+
 ## E-ink-skärm
 
 Inky Impression 7.3" och Waveshare 7.5" (B) är förberedda, men inte provade mot riktig hårdvara.

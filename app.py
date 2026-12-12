@@ -12,12 +12,15 @@ from flask import (Flask, abort, flash, redirect, render_template, request, send
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import calendars
+import petview
+import pet
 import render
 import screens
 import sources
 import store
 import training
 import updates
+import voice
 
 MAX_TRIES, LOCK_SECONDS = 5, 300
 failures = {"count": 0, "until": 0.0}
@@ -68,7 +71,21 @@ def index():
                            marks=WEB_MARKS, price=sources.price(config),
                            weather=sources.weather(config), screen=screens.palette(config),
                            training=training.summary(config), agenda=calendars.today(config),
-                           number=render.number)
+                           number=render.number, pet=petview.view(config))
+
+
+@app.get("/pet")
+def pet_page():
+    return render_template("pet.html", pet=petview.view(store.load()))
+
+
+@app.post("/pet/<action>")
+def pet_action(action):
+    if action not in ("start", "mata", "semester", "liv"):
+        abort(404)
+    flash(pet.act(store.load(), action))
+    screens.force()
+    return redirect(url_for("pet_page"))
 
 
 @app.get("/bild.png")
@@ -295,7 +312,7 @@ def refresh():
     """Hämtar allt som hunnit bli gammalt, så att det finns sparat även om ingen tittar."""
     config = store.load()
     for source in (sources.price, sources.weather, sources.theme, training.summary,
-                   calendars.today):
+                   calendars.today, pet.current):
         try:
             source(config)
         except Exception:  # en trasig källa får inte stoppa de andra
@@ -306,6 +323,15 @@ def refresh_forever():
     while True:
         refresh()
         time.sleep(60)  # hur ofta varje källa verkligen hämtas styrs av dess cache
+
+
+def voice_forever():
+    while True:
+        try:
+            voice.refresh(store.load())
+        except Exception:
+            app.logger.exception("Gubben kunde inte skriva")
+        time.sleep(300)
 
 
 def draw_forever():
@@ -320,4 +346,5 @@ def draw_forever():
 if __name__ == "__main__":
     threading.Thread(target=refresh_forever, daemon=True).start()
     threading.Thread(target=draw_forever, daemon=True).start()
+    threading.Thread(target=voice_forever, daemon=True).start()
     app.run(host="0.0.0.0", port=int(os.environ.get("HOMEDASH_PORT", "8080")), threaded=True)

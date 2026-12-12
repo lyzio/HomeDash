@@ -1,0 +1,216 @@
+"""Vad gubben säger. En liten språkmodell skriver, färdiga meningar är reserv.
+
+Modellen startas bara när det finns något nytt att säga och stängs sedan av,
+så att minnet blir fritt.
+"""
+import hashlib
+import json
+import os
+import random
+import re
+import subprocess
+import time
+from datetime import timedelta
+from pathlib import Path
+
+import requests
+
+import calendars
+import pet
+import sources
+import store
+
+LLM = Path(os.environ.get("HOMEDASH_LLM") or "/opt/homedash-llm")
+PORT = int(os.environ.get("HOMEDASH_LLM_PORT", "8091"))
+FILE = "pet_lines.json"
+TOPICS = ("weather", "calendar", "training", "price")
+ROTATE_HOURS = 2       # så länge visas samma mening
+MIN_GAP = 1800         # sekunder mellan att modellen startas
+
+WEATHER = [
+    "", "clear sky", "mostly clear", "changing clouds", "partly cloudy", "cloudy", "overcast",
+    "fog", "light rain showers", "rain showers", "heavy rain showers", "thunder showers",
+    "light sleet showers", "sleet showers", "heavy sleet showers", "light snow showers",
+    "snow showers", "heavy snow showers", "light rain", "rain", "heavy rain", "thunder",
+    "light sleet", "sleet", "heavy sleet", "light snow", "snow", "heavy snow",
+]
+
+# Exemplet visar längden. Det handlar om något annat än frågan, så att det inte härmas.
+EXAMPLES = {
+    "weather": "That meeting sounds fun, can I hide in your pocket?",
+    "calendar": "My little wings love a sunny morning!",
+    "training": "Cheap power today, time to charge my tiny sandals!",
+    "price": "You ran so fast, my hat almost flew off!",
+}
+
+SPARE = {
+    "happy": {
+        "weather": ["Whatever the sky does, my wings are ready!", "I checked outside. Yep, weather!",
+                    "Dress well, I only have one tiny dress.", "A fine day for a little flight."],
+        "calendar": ["I peeked at your calendar. Just saying.", "Plans! Can I come along?",
+                     "Don't be late, I am watching the clock.", "Busy or lazy, I am with you."],
+        "training": ["Every minute of training makes me stronger!", "Shall we move a little today?",
+                     "My sandals want to run with you.", "Sweat for me, please!"],
+        "price": ["Plug it in when it is cheap!", "I carry messages, and this one is about power.",
+                  "Smart charging, happy Hermes.", "Save a coin, buy me a hat."],
+    },
+    "sour": {
+        "weather": ["Even the weather is better than my week.", "Grey outside, grumpy inside.",
+                    "Nice day. Wasted on me.", "My wings are too tired for this weather."],
+        "calendar": ["So you have time for that, hmm?", "No training on your list, I see.",
+                     "Plans for everyone except me.", "Fine. Go. I will just sit here."],
+        "training": ["Last week you forgot me.", "I am weak. Somebody skipped training.",
+                     "Those sandals are collecting dust.", "Feed me. Or run. Preferably both."],
+        "price": ["Cheap power, but no energy for Hermes.", "You charge the car. What about me?",
+                  "Even the electricity gets fed.", "Kronor saved, pet neglected."],
+    },
+}
+
+
+def facts(config, state, trained, passes):
+    """Det gubben får veta, ett ämne i taget: {ämne: mening på engelska}."""
+    result = {}
+    weather = sources.weather(config)
+    if "error" not in weather:
+        symbols = sources.SYMBOLS
+        text = weather["text"]
+        sky = WEATHER[symbols.index(text)] if text in symbols else ""
+        if sky and weather["temp"] is not None:
+            result["weather"] = f"Today's weather: {sky}, {round(weather['temp'])} degrees."
+    agenda = calendars.today(config)
+    if "error" not in agenda:
+        events = [f"{e['title']} at {e['time']}" for e in agenda["events"][:2]]
+        result["calendar"] = ("In the calendar today: " + ", ".join(events) + "." if events
+                              else "Nothing more in the calendar today.")
+    today = sources.now().date()
+    done = [minutes for day, minutes in passes if day == today]
+    if done:
+        result["training"] = f"Your owner just trained for {sum(done)} minutes today."
+    elif mood_is_known(state):
+        total = round(pet.week_minutes(state, pet.monday(today), trained))
+        result["training"] = f"Your owner has trained {total} of {pet.GOAL} minutes this week."
+    price = sources.price(config)
+    if "error" not in price:
+        result["price"] = f"The best charging price today is {price['kr']:.2f} kronor."
+    return result
+
+
+def mood_is_known(state):
+    return pet.mood(state) in ("happy", "sour")
+
+
+def tidy(text, example=""):
+    """Första meningen, om den duger. Annars None."""
+    line = text.strip().split("\n")[0].strip().strip('"“” ')
+    match = re.match(r".+?[.!?](?=\s|$)", line)
+    line = match.group(0) if match else ""
+    line = re.sub(r"[^\x20-\x7e’åäöÅÄÖé]", "", line).strip()
+    words = line.split()
+    if not 2 <= len(words) <= 16 or len(line) > 80:
+        return None
+    if example and line.lower().startswith(example.lower()[:12]):
+        return None
+    return line
+
+
+def spare(mood, topic, day):
+    choices = SPARE["sour" if mood == "sour" else "happy"][topic]
+    return random.Random(f"{day}{topic}{mood}").choice(choices)
+
+
+def saved(today):
+    data = store.read_json(store.DATA / FILE) or {}
+    return data if data.get("date") == str(today) else {"date": str(today), "lines": {}, "run": 0}
+
+
+def line(state):
+    """Meningen som visas nu. Dagens meningar turas om."""
+    if not mood_is_known(state):
+        return ""
+    now = sources.now()
+    lines = saved(now.date())["lines"]
+    topic = TOPICS[(now.toordinal() * 24 + now.hour) // ROTATE_HOURS % len(TOPICS)]
+    entry = lines.get(topic)
+    if entry and entry["mood"] == pet.mood(state):
+        return entry["text"]
+    return spare(pet.mood(state), topic, now.date())
+
+
+def installed():
+    return (LLM / "llama").is_file() and (LLM / "model.gguf").is_file()
+
+
+def ask_model(prompts):
+    """Startar llama, ställer frågorna och stänger av. Ger {ämne: svar}."""
+    url = f"http://127.0.0.1:{PORT}"
+    server = subprocess.Popen(
+        [str(LLM / "llama"), "serve", "-m", str(LLM / "model.gguf"), "--host", "127.0.0.1",
+         "--port", str(PORT), "-c", "1024", "-t", "4"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        env={**os.environ, "HOME": str(store.DATA)})
+    try:
+        deadline = time.time() + 120
+        while True:
+            if server.poll() is not None or time.time() > deadline:
+                raise RuntimeError("llama startade inte")
+            try:
+                if requests.get(url + "/health", timeout=2).ok:
+                    break
+            except requests.RequestException:
+                pass
+            time.sleep(1)
+        answers = {}
+        for topic, (system, question) in prompts.items():
+            response = requests.post(url + "/v1/chat/completions", timeout=120, json={
+                "max_tokens": 40, "temperature": 0.7,
+                "messages": [{"role": "system", "content": system},
+                             {"role": "user", "content": question}]})
+            response.raise_for_status()
+            answers[topic] = response.json()["choices"][0]["message"]["content"]
+        return answers
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
+
+
+def refresh(config):
+    """Skriver nya meningar för det som ändrats sedan sist."""
+    state, trained, passes = pet.current(config)
+    if state is None or not mood_is_known(state):
+        return
+    now = sources.now()
+    data = saved(now.date())
+    mood = pet.mood(state)
+    new = {}
+    for topic, fact in facts(config, state, trained, passes).items():
+        # temperaturen ändras hela tiden, så för vädret räknas bara himlen
+        stable = fact.rsplit(",", 1)[0] if topic == "weather" else fact
+        key = hashlib.sha256(f"{mood}|{stable}".encode()).hexdigest()
+        if data["lines"].get(topic, {}).get("key") != key:
+            new[topic] = (key, fact)
+    if not new or time.time() - data["run"] < MIN_GAP:
+        return
+    answers = {}
+    if installed():
+        data["run"] = time.time()
+        temper = "grumpy, hungry" if mood == "sour" else "cheerful"
+        prompts = {topic: (f"You are Hermes, a tiny {temper} pet. You say one short sentence, "
+                           f"at most 12 words. Example: {EXAMPLES[topic]}",
+                           f"{fact} What do you say?") for topic, (_, fact) in new.items()}
+        try:
+            answers = ask_model(prompts)
+        except (OSError, RuntimeError, requests.RequestException, KeyError, ValueError):
+            store.write_json(store.DATA / FILE, data)
+            raise
+    for topic, (key, _) in new.items():
+        text = tidy(answers.get(topic, ""), EXAMPLES[topic])
+        data["lines"][topic] = {"key": key, "mood": mood, "model": bool(text),
+                                "text": text or spare(mood, topic, now.date())}
+    if not installed():
+        for entry in data["lines"].values():
+            entry["key"] = ""  # så att modellen får skriva om när den väl är på plats
+    store.write_json(store.DATA / FILE, data)

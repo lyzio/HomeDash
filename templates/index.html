@@ -17,9 +17,19 @@ p{margin:6px 0}
 .transition{background:#ffd23f}.fresh{background:#5aa9ff}.grey{background:#b8c0c8}.optimal{background:#4cd97b}.risk{background:#ff6b6b}
 .event{display:flex;gap:12px;align-items:baseline;border-left:6px solid;padding-left:10px;margin:6px 0}
 .event span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.event b{min-width:4em}[hidden]{display:none!important}
-@media (max-width:640px){body{height:auto;min-height:100dvh;overflow:visible}main{grid-template-columns:1fr;grid-template-rows:none}}
+.event b{min-width:{{ '3em' if pet else '4em' }}}[hidden]{display:none!important}
+{% if pet %}
+main{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,.85fr)}
+.pet{grid-column:3;grid-row:1/span 2}
+@media (orientation:portrait){
+  main{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr)) minmax(0,.8fr)}
+  .pet{grid-column:1/span 2;grid-row:3}
+}
+{% endif %}
+@media (max-width:640px){body{height:auto;min-height:100dvh;overflow:visible}main{grid-template-columns:1fr;grid-template-rows:none}
+.pet{grid-column:auto;grid-row:auto;height:420px}}
 </style>
+{% include "petstyle.html" %}
 {% endblock %}
 {% block content %}
 <header><h1>{{ date }}</h1><div id="clock"></div></header>
@@ -42,7 +52,7 @@ p{margin:6px 0}
   <h2>Träning</h2>
   {% if training.error %}<p>{{ training.error }}</p>{% else %}
     {% if training.last %}<p><strong>{{ training.last.name }}</strong><br>{{ training.last.details }}</p>{% else %}<p>{{ training.note }}</p>{% endif %}
-    {% if training.form %}<p>Fitness {{ number(training.form.fitness) }} · Fatigue {{ number(training.form.fatigue) }} · Form {{ training.form.label }}</p>
+    {% if training.form %}<p>Fitness {{ number(training.form.fitness) }} · Fatigue {{ number(training.form.fatigue) }} <br>Form {{ training.form.label }}</p>
     <p class="badge {{ training.form.key }}">{{ training.form.zone }}</p>{% endif %}
     {% if training.stale %}<p><small>{{ training.stale }}</small></p>{% endif %}
   {% endif %}
@@ -58,6 +68,7 @@ p{margin:6px 0}
   {% if agenda.note %}<p><small>{{ agenda.note }}</small></p>{% endif %}
   {% endif %}
 </section>
+{% if pet %}<section class="pet">{% include "petbox.html" %}</section>{% endif %}
 </main>
 <script>
 const clock = () => document.getElementById('clock').textContent =

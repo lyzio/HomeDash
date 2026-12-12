@@ -1,0 +1,19 @@
+<style>
+.pet{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.pet p{margin:0}
+.bubble{position:relative;border:3px solid #111;border-radius:18px;padding:10px 14px;background:#fff;color:#111;margin-bottom:12px}
+.bubble:after{content:"";position:absolute;left:50%;bottom:-11px;width:16px;height:16px;margin-left:-8px;background:#fff;border:solid #111;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.figure{flex:1;min-height:0;width:100%;overflow:visible}
+.bar{width:80%;height:16px;border:2px solid;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:#4cd97b}
+.happy .body{animation:bob 2s ease-in-out infinite}
+.happy .wl{animation:flapl 1s ease-in-out infinite}
+.happy .wr{animation:flapr 1s ease-in-out infinite}
+.happy .eye,.sour .eye{animation:blink 4s infinite;transform-box:fill-box;transform-origin:center}
+.sour .body{animation:bob 5s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes flapl{50%{transform:rotate(18deg)}}
+@keyframes flapr{50%{transform:rotate(-18deg)}}
+@keyframes blink{0%,44%,52%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
+@media (prefers-reduced-motion:reduce){.figure *{animation:none!important}}
+</style>
