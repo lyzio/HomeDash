@@ -112,6 +112,15 @@ for word in ("Distanspass", "1 h 30 min", "42,0 km", "-20 %", "Optimal", "Tandl√
 assert "Ig√•rgrej" not in page
 admin = c.get("/admin").text
 assert "/bild.png" in admin and "/bild.png" not in page
+pathlib.Path(tempfile.gettempdir(), "admin.html").write_text(admin)
+from html.parser import HTMLParser
+class Fields(HTMLParser):
+    names = set()
+    def handle_starttag(s, tag, attrs):
+        a = dict(attrs)
+        if a.get("form") == "settings" and a.get("name"): s.names.add(a["name"])
+Fields().feed(admin)
+assert {"charge_url", "theme", "price_title", "price_path", "name_path", "intervals_key", "form_mode", "screen", "inky6_pris", "bwr_risk"} <= Fields.names, Fields.names
 pathlib.Path(tempfile.gettempdir(), "homedash.html").write_text(page)
 for secret in ("nyckel123", "hemlig.ics", "hemligt-losen"):
     assert secret not in admin, secret
