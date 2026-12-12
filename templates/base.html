@@ -18,6 +18,7 @@ input[type=url]{width:100%}
 button{background:{{ theme.primary }};color:#000;border:0;border-radius:6px;cursor:pointer}
 label{display:block;margin-top:8px}
 </style>
+{% block head %}{% endblock %}
 </head>
 <body>
 {% for message in get_flashed_messages() %}<section><p>{{ message }}</p></section>{% endfor %}

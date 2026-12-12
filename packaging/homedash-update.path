@@ -1,0 +1,8 @@
+[Unit]
+Description=Väntar på uppdateringsknappen i HomeDash
+
+[Path]
+PathExists=/var/lib/homedash/update-request
+
+[Install]
+WantedBy=multi-user.target

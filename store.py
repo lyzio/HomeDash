@@ -19,9 +19,14 @@ DEFAULTS = {
     "theme": "T-0003",
     "place": None,
     "screen": "inky6",
+    "intervals_key": "",
+    "form_mode": "percent",
+    "calendars": [],
     "colors": {
-        "inky6": {"rubriker": "blue", "pris": "green", "vader": "black"},
-        "bwr": {"rubriker": "red", "pris": "black", "vader": "black"},
+        "inky6": {"rubriker": "blue", "pris": "green", "vader": "black", "transition": "yellow",
+                  "fresh": "blue", "grey": "black", "optimal": "green", "risk": "red"},
+        "bwr": {"rubriker": "red", "pris": "black", "vader": "black", "transition": "black",
+                "fresh": "black", "grey": "black", "optimal": "black", "risk": "red"},
     },
 }
 
@@ -46,7 +51,11 @@ def write_json(path, value):
 def load():
     with LOCK:
         config = json.loads(json.dumps(DEFAULTS))
-        config.update(read_json(CONFIG, {}))
+        saved = read_json(CONFIG, {})
+        colors = saved.pop("colors", {})
+        config.update(saved)
+        for screen, parts in colors.items():
+            config["colors"].setdefault(screen, {}).update(parts)
         return config
 
 

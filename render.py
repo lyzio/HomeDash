@@ -5,8 +5,10 @@ import io
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
+import calendars
 import sources
 import store
+import training
 
 SIZE = (800, 480)
 RGB = {
@@ -18,7 +20,11 @@ SCREENS = {
     "bwr": ("Röd/svart/vit", ["black", "red"]),
 }
 COLOR_NAMES = {"black": "Svart", "red": "Röd", "yellow": "Gul", "green": "Grön", "blue": "Blå"}
-PARTS = {"rubriker": "Rubriker", "pris": "Laddpriset", "vader": "Vädret"}
+PARTS = {
+    "rubriker": "Rubriker", "pris": "Laddpriset", "vader": "Vädret",
+    "transition": "Formzon Transition", "fresh": "Formzon Fresh", "grey": "Formzon Grey zone",
+    "optimal": "Formzon Optimal", "risk": "Formzon High risk",
+}
 FALLBACK = {
     "heading": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "body": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -52,7 +58,14 @@ def number(value, decimals=0):
     return "0" if text == "-0" else text
 
 
-def draw_dashboard(config, screen, price, weather, theme):
+def date_text(moment):
+    days = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]
+    months = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti",
+              "september", "oktober", "november", "december"]
+    return f"{days[moment.weekday()]} {moment.day} {months[moment.month - 1]}"
+
+
+def draw_dashboard(config, screen, price, weather, training, agenda, theme):
     image = Image.new("RGB", SIZE, RGB["white"])
     draw = ImageDraw.Draw(image)
     draw.fontmode = "1"  # ingen kantutjämning, e-ink har bara rena färger
@@ -75,42 +88,101 @@ def draw_dashboard(config, screen, price, weather, theme):
         draw.text((x, y), content, font=f, fill=fill)
 
     moment = sources.now()
-    days = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]
-    months = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti",
-              "september", "oktober", "november", "december"]
-    date = f"{days[moment.weekday()]} {moment.day} {months[moment.month - 1]}"
-    text(32, 24, date, "heading", 36, color["rubriker"], 540)
-    text(650, 32, f"kl {moment:%H:%M}", "body", 26, black, 130)
-    draw.line((32, 84, 768, 84), fill=black, width=3)
-    draw.line((400, 110, 400, 450), fill=black, width=2)
+    date = date_text(moment)
+    text(24, 14, date, "heading", 32, color["rubriker"], 560)
+    text(660, 20, f"kl {moment:%H:%M}", "body", 24, black, 120)
+    draw.line((24, 62, 776, 62), fill=black, width=3)
+    draw.line((400, 74, 400, 468), fill=black, width=2)
+    draw.line((24, 260, 776, 260), fill=black, width=2)
 
-    text(32, 110, price["title"], "heading", 24, color["rubriker"], 345)
+    # Laddpriset
+    text(24, 72, price["title"], "heading", 20, color["rubriker"], 360)
     if "error" in price:
-        text(32, 170, price["error"], "body", 24, black, 345)
+        text(24, 120, price["error"], "body", 20, black, 360)
     else:
-        text(32, 165, f"{number(price['kr'], 2)} kr", "heading", 84, color["pris"], 345)
-        text(32, 290, price["name"], "body", 28, black, 345)
+        text(24, 104, f"{number(price['kr'], 2)} kr", "heading", 64, color["pris"], 360)
+        text(24, 188, price["name"], "body", 24, black, 360)
         if price["stale"]:
-            text(32, 420, price["stale"], "body", 20, black, 345)
+            text(24, 232, price["stale"], "body", 16, black, 360)
 
+    # Vädret
     title = f"Vädret i {weather['place']}" if weather.get("place") else "Vädret"
-    text(432, 110, title, "heading", 24, color["rubriker"], 336)
+    text(424, 72, title, "heading", 20, color["rubriker"], 352)
     if "error" in weather:
-        text(432, 170, weather["error"], "body", 24, black, 336)
+        text(424, 120, weather["error"], "body", 20, black, 352)
     else:
-        text(432, 165, f"{number(weather['temp'])}°", "heading", 84, color["vader"], 336)
-        text(432, 290, weather["text"], "body", 28, black, 336)
-        text(432, 335, f"Resten av dagen {number(weather['low'])}° till {number(weather['high'])}°",
-             "body", 22, black, 336)
-        text(432, 370, f"Vind {number(weather['wind'])} m/s, nederbörd {number(weather['rain'], 1)} mm",
-             "body", 22, black, 336)
+        text(424, 104, f"{number(weather['temp'])}°", "heading", 64, color["vader"], 150)
+        text(590, 112, f"{number(weather['low'])}° till {number(weather['high'])}°", "body", 20, black, 186)
+        text(590, 142, f"{number(weather['wind'])} m/s", "body", 20, black, 186)
+        text(590, 172, f"{number(weather['rain'], 1)} mm", "body", 20, black, 186)
+        text(424, 196, weather["text"], "body", 24, black, 352)
         if weather["stale"]:
-            text(432, 420, weather["stale"], "body", 20, black, 336)
+            text(424, 232, weather["stale"], "body", 16, black, 352)
+
+    # Träningen
+    text(24, 268, "Träning", "heading", 20, color["rubriker"], 360)
+    if "error" in training:
+        text(24, 304, training["error"], "body", 20, black, 360)
+    else:
+        last = training["last"]
+        if last:
+            text(24, 296, last["name"], "body", 22, black, 360)
+            text(24, 324, last["details"], "body", 18, black, 360)
+        else:
+            text(24, 296, training["note"], "body", 18, black, 360)
+        form = training["form"]
+        if form:
+            text(24, 356, f"Fitness {number(form['fitness'])}   Fatigue {number(form['fatigue'])}",
+                 "body", 20, black, 360)
+            text(24, 384, f"Form {form['label']}", "body", 20, black, 360)
+            fill = color[form["key"]]
+            box = (24, 414, 376, 454)
+            if form["key"] == "grey" and chosen.get("grey") == "black":
+                # rutmönster i stället för grått
+                for x in range(box[0], box[2], 4):
+                    for y in range(box[1], box[3], 4):
+                        draw.rectangle((x, y, x + 1, y + 1), fill=black)
+                        draw.rectangle((x + 2, y + 2, x + 3, y + 3), fill=black)
+                draw.rectangle((110, 418, 290, 450), fill=RGB["white"])
+                ink = black
+            else:
+                draw.rectangle(box, fill=fill)
+                ink = black if fill in (RGB["yellow"], RGB["green"]) else RGB["white"]
+            zone = font("heading", 24)
+            draw.text((200 - draw.textlength(form["zone"], font=zone) / 2, 420), form["zone"],
+                      font=zone, fill=ink)
+        if training["stale"]:
+            text(24, 458, training["stale"], "body", 14, black, 360)
+
+    # Kalendern
+    text(424, 268, "Idag", "heading", 20, color["rubriker"], 352)
+    if "error" in agenda:
+        text(424, 304, agenda["error"], "body", 20, black, 352)
+    else:
+        events = agenda["events"]
+        if len(events) > 5:  # visa hellre det som är kvar än det som redan varit
+            upcoming = [e for e in events if not e["past"]]
+            events = upcoming if len(upcoming) >= 5 else events[-5:]
+        y = 298
+        for event in events[:5]:
+            chosen_color = event["colors"].get(screen)
+            mark = RGB[chosen_color] if chosen_color in allowed else black
+            draw.rectangle((424, y + 3, 432, y + 23), fill=mark)
+            text(440, y, event["time"], "heading", 18, black, 70)
+            text(516, y, event["title"], "body", 20, black, 260)
+            y += 30
+        if len(events) > 5:
+            text(440, y, f"+ {len(events) - 5} till", "body", 16, black, 300)
+        if not agenda["events"]:
+            text(424, 304, "Inget planerat", "body", 20, black, 352)
+        if agenda["note"]:
+            text(424, 458, agenda["note"], "body", 14, black, 352)
     return image
 
 
 def png(config, screen):
     image = draw_dashboard(config, screen, sources.price(config), sources.weather(config),
+                           training.summary(config), calendars.today(config),
                            sources.theme(config))
     buffer = io.BytesIO()
     image.save(buffer, "PNG")

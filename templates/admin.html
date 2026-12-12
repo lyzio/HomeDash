@@ -21,6 +21,11 @@
     {% else %}<p>Ingen träff.</p>{% endfor %}
   {% endif %}
 </section>
+<section>
+  <h2>Så ser e-ink ut</h2>
+  <p>{% for key, value in screens.items() %}<a href="?skarm={{ key }}">{{ value[0] }}</a> &nbsp; {% endfor %}</p>
+  <img src="{{ url_for('image', skarm=preview) }}" width="800" height="480" alt="Förhandsvisning av e-ink">
+</section>
 <form method="post" action="{{ url_for('save_settings') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <section>
@@ -41,6 +46,16 @@
     {% else %}<p>Spara en laddlänk först, så kan du välja fält här.</p>{% endif %}
   </section>
   <section>
+    <h2>Träning (Intervals)</h2>
+    <label>API-nyckel ({{ "sparad" if config.intervals_key else "saknas" }})<br>
+      <input type="password" name="intervals_key" autocomplete="new-password" placeholder="Lämna tomt för att behålla"></label>
+    {% if config.intervals_key %}<label><input type="checkbox" name="remove_key" value="1"> Ta bort nyckeln</label>{% endif %}
+    <label>Visa form som (välj samma som i Intervals)<br><select name="form_mode">
+      <option value="percent" {{ "selected" if config.form_mode == "percent" }}>Procent av fitness</option>
+      <option value="absolute" {{ "selected" if config.form_mode == "absolute" }}>Absolut värde</option>
+    </select></label>
+  </section>
+  <section>
     <h2>Färger på e-ink</h2>
     <label>Skärm<br><select name="screen">
       {% for key, value in screens.items() %}<option value="{{ key }}" {{ "selected" if key == config.screen }}>{{ value[0] }}</option>{% endfor %}
@@ -57,6 +72,57 @@
   </section>
   <button>Spara</button>
 </form>
+{% macro color_selects(chosen) %}
+  {% for key, value in screens.items() %}
+  <label>Färg, {{ value[0] }}<br><select name="color_{{ key }}">
+    {% for c in value[1] %}<option value="{{ c }}" {{ "selected" if chosen.get(key) == c }}>{{ names[c] }}</option>{% endfor %}
+  </select></label>
+  {% endfor %}
+{% endmacro %}
+<section>
+  <h2>Kalendrar</h2>
+  {% for cal in config.calendars %}
+  <form method="post" action="{{ url_for('change_calendar', ident=cal.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h3>{{ cal.name }} <small>({{ "iCal-länk" if cal.kind == "ics" else "CalDAV" }})</small></h3>
+    {% for part in cal.get("parts", []) %}
+    <label><input type="checkbox" name="show_{{ loop.index0 }}" value="1" {{ "checked" if part.show }}> {{ part.name }}</label>
+    {% endfor %}
+    {{ color_selects(cal.colors) }}
+    <button>Spara</button> <button name="remove" value="1">Ta bort</button>
+  </form>
+  {% endfor %}
+
+  <h3>Lägg till iCal-länk (Google)</h3>
+  <form method="post" action="{{ url_for('add_calendar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="ics">
+    <label>Namn<br><input name="name" required></label>
+    <label>Hemlig adress i iCal-format<br><input type="password" name="url" required autocomplete="off"></label>
+    {{ color_selects({}) }}
+    <button>Lägg till</button>
+  </form>
+
+  <h3>Lägg till CalDAV (Soverin)</h3>
+  <form method="post" action="{{ url_for('add_calendar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="caldav">
+    <label>Namn<br><input name="name" required></label>
+    <label>Serveradress (kontrollera i ditt konto)<br><input type="url" name="url" value="https://caldav.soverin.net" required></label>
+    <label>Användarnamn<br><input name="user" required autocomplete="off"></label>
+    <label>Lösenord<br><input type="password" name="password" required autocomplete="new-password"></label>
+    {{ color_selects({}) }}
+    <button>Lägg till</button>
+  </form>
+</section>
+<section>
+  <h2>Uppdatering</h2>
+  <p>Din version: {{ update.installed or "okänd" }}. Senaste: {{ update.latest or "kunde inte kontrolleras" }}.</p>
+  {% if update.message %}<p>{{ update.message }}</p>{% endif %}
+  {% if update.available %}
+  <form method="post" action="{{ url_for('update') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button {{ "disabled" if update.pending }}>Uppdatera</button>
+  </form>
+  {% endif %}
+</section>
 <form method="post" action="{{ url_for('logout') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}"><p><button>Logga ut</button></p>
 </form>
