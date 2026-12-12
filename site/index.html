@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeDash – installera på Raspberry Pi</title>
+<meta name="description" content="Liten dashboard för hemmet på en Raspberry Pi: laddpris, väder, träning, kalender och husdjuret Hermes.">
+<style>
+/* Temat T-0004 från brand.lyzio.net */
+@font-face{font-family:"Spectral";font-weight:600;font-display:swap;src:url("https://cdn.jsdelivr.net/fontsource/fonts/spectral@latest/latin-600-normal.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url("https://cdn.jsdelivr.net/fontsource/fonts/ibm-plex-sans@latest/latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url("https://cdn.jsdelivr.net/fontsource/fonts/ibm-plex-mono@latest/latin-400-normal.woff2") format("woff2")}
+:root{color-scheme:light;--bg:#DED5C7;--panel:#F3EEE6;--text:#1B2F33;--muted:#4E5859;--line:#C6B9A6;--accent:#69353F;--code:#F3EEE6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;color:var(--accent)}
+main{max-width:760px;margin:0 auto;padding:24px 18px 64px}
+h1{font-size:2.2rem;margin:.4em 0 0}
+h2{margin-top:2.2em;border-bottom:1px solid var(--line);padding-bottom:4px}
+a{color:var(--accent)}
+img{width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+figure{margin:18px 0}figcaption{font-size:.9rem;color:var(--muted)}
+code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em}
+.code{position:relative;margin:12px 0}
+pre{background:var(--code);border:1px solid var(--line);padding:14px 16px;border-radius:10px;overflow-x:auto;font-size:.88rem;margin:0}
+.code button{position:absolute;top:6px;right:6px;font:inherit;font-size:.8rem;padding:2px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);cursor:pointer}
+ol li{margin:.3em 0}
+</style>
+</head>
+<body>
+<main>
+<h1>HomeDash</h1>
+<p>En liten dashboard för hemmet som körs på en Raspberry Pi: laddpris, väder från SMHI, träning från
+Intervals.icu, dagens kalender och det lilla husdjuret Hermes. Du öppnar den i webbläsaren, till exempel på en iPad.</p>
+<figure><img src="ipad.png" alt="Dashboarden på en iPad, med Hermes till höger" width="1024" height="768">
+<figcaption>På iPad. Uppgifterna i bilderna är påhittade.</figcaption></figure>
+
+<h2>Det här behöver du</h2>
+<ul>
+  <li>En Raspberry Pi i hemnätverket. Utvecklad för en Pi 3B+ (1 GB).</li>
+  <li>Raspberry Pi OS Lite, 64-bitars.</li>
+  <li>Möjlighet att logga in på den med SSH.</li>
+</ul>
+
+<h2>1. Installera</h2>
+<p>Kör på din Pi:</p>
+<div class="code"><pre><code>wget -qO homedash.deb "$(curl -s https://api.github.com/repos/lyzio/HomeDash/releases/latest | grep -o 'https://[^"]*\.deb')"
+sudo apt update &amp;&amp; sudo apt install -y ./homedash.deb</code></pre></div>
+<p>En rad som börjar med <code>Notice:</code> och nämner <code>_apt</code> kan visas på slutet. Den är ofarlig.</p>
+
+<h2>2. Välj pinkod</h2>
+<ol>
+  <li>Öppna <code>http://&lt;din-pi&gt;/admin</code> i webbläsaren. Byt ut <code>&lt;din-pi&gt;</code> mot Pi:ns namn eller IP-adress.</li>
+  <li>Välj en pinkod direkt. Den som först öppnar sidan får välja den.</li>
+</ol>
+<p>Sidan är gjord för hemnätverket. Gör den inte åtkomlig från internet.</p>
+
+<h2>3. Fyll i dina uppgifter</h2>
+<p>Allt görs under Admin, i flikarna:</p>
+<ul>
+  <li><strong>Allmänt:</strong> ort för vädret.</li>
+  <li><strong>Laddning:</strong> länk till en JSON med pris, och vilka fält som är pris och namn.</li>
+  <li><strong>Träning:</strong> din API-nyckel från Intervals.icu.</li>
+  <li><strong>Kalendrar:</strong> en .ics-länk (till exempel Googles hemliga adress) eller CalDAV.</li>
+</ul>
+<p>Nycklar, lösenord och hemliga länkar sparas bara på din Pi.</p>
+
+<h2>Husdjuret Hermes</h2>
+<p>Gå till <code>http://&lt;din-pi&gt;/pet</code> och lägg ett ägg. Sidan kräver ingen pinkod.</p>
+<ul>
+  <li>Han mår bra av 90 minuters träning i veckan (måndag till söndag). Du kan också mata honom för hand:
+      en fjärdedel av veckan, högst en gång om dagen.</li>
+  <li>Missar du en vecka blir han sur. Två missade veckor i rad och han dör, och måste återupplivas.</li>
+  <li>Vacation mode pausar allt.</li>
+  <li>Han växer genom fem stadier, och en fullvuxen dör av ålder vid nyår.</li>
+</ul>
+
+<h3>Egna kommentarer med en språkmodell (frivilligt)</h3>
+<p>Utan modellen säger Hermes färdigskrivna meningar på engelska. Med den skriver han egna, och de blir inte alltid rätt.</p>
+<div class="code"><pre><code>curl -LsSf https://llama.app/install.sh | sh
+sudo homedash-install-model</code></pre></div>
+<p>Det installerar <a href="https://llama.app">llama.cpp</a> och hämtar modellen LFM2.5-350M (ungefär 220 MB).
+Modellen har en <a href="https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF">egen licens</a>.</p>
+
+<h2>Uppdatera</h2>
+<p>Tryck <strong>Uppdatera</strong> under Admin → Uppdatering, eller kör:</p>
+<div class="code"><pre><code>sudo homedash-update</code></pre></div>
+
+<h2>E-ink-skärm (frivilligt)</h2>
+<p>Förberett för Inky Impression 7.3" och Waveshare 7.5" (B), men ännu inte provat mot en riktig skärm.</p>
+<ol>
+  <li>Montera skärmen med Pi:n avstängd.</li>
+  <li>Kör <code>sudo homedash-enable-screen inky</code> (eller <code>waveshare</code>) och sedan <code>sudo reboot</code>.</li>
+  <li>Välj skärmen under Admin → E-ink.</li>
+</ol>
+<figure><img src="eink.png" alt="Så här ritas dashboarden på en e-ink-skärm med sex färger" width="800" height="480">
+<figcaption>Bilden för en skärm med sex färger.</figcaption></figure>
+
+<p><a href="https://github.com/lyzio/HomeDash">Källkoden på GitHub</a></p>
+</main>
+<script>
+for (const box of document.querySelectorAll('.code')) {
+  if (!navigator.clipboard) break;
+  const button = document.createElement('button');
+  button.textContent = 'Kopiera';
+  button.onclick = () => navigator.clipboard.writeText(box.querySelector('code').textContent)
+    .then(() => { button.textContent = 'Kopierat'; setTimeout(() => button.textContent = 'Kopiera', 1500); });
+  box.append(button);
+}
+</script>
+</body>
+</html>
