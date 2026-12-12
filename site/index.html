@@ -34,7 +34,7 @@ code{overflow-wrap:anywhere}
 <main>
 <h1>HomeDash</h1>
 <p>En liten dashboard för hemmet som körs på en Raspberry Pi: laddpris, väder från SMHI, träning från
-Intervals.icu, dagens kalender och det lilla husdjuret Hermes. Du öppnar den i webbläsaren, till exempel på en iPad.</p>
+Intervals.icu, dagens kalender och det lilla husdjuret Hermes, och mer därtill. Du väljer själv vilka rutor som visas. Du öppnar den i webbläsaren, till exempel på en iPad.</p>
 <figure><img src="ipad.png" alt="Dashboarden på en iPad, med Hermes till höger" width="1024" height="768">
 <figcaption>På iPad. Uppgifterna i bilderna är påhittade.</figcaption></figure>
 
@@ -67,6 +67,21 @@ sudo apt update &amp;&amp; sudo apt install -y ./homedash.deb</code></pre></div>
   <li><strong>Kalendrar:</strong> en .ics-länk (till exempel Googles hemliga adress) eller CalDAV.</li>
 </ul>
 <p>Nycklar, lösenord och hemliga länkar sparas bara på din Pi.</p>
+
+<h2>Välj dina rutor</h2>
+<p>Under Admin → Allmänt väljer du två till fem rutor och ordningen. Samma upplägg gäller på webben och e-ink.</p>
+<ul>
+  <li><strong>Laddpris</strong> från en egen JSON.</li>
+  <li><strong>Väder</strong> från SMHI, med solens upp- och nedgång.</li>
+  <li><strong>Träning</strong> från Intervals.icu.</li>
+  <li><strong>Kalender</strong> för idag och imorgon.</li>
+  <li><strong>Hermes</strong>, husdjuret.</li>
+  <li><strong>Spotpris</strong> för ditt elområde, utan moms, från <a href="https://www.elprisetjustnu.se">Elpriset just nu.se</a>.</li>
+  <li><strong>Nedräkning</strong> till ett datum.</li>
+  <li><strong>Egen JSON:</strong> valfritt värde från en länk, med egen rubrik och enhet.</li>
+  <li><strong>RSS-nyheter:</strong> rubriker från ett flöde.</li>
+</ul>
+<p>Spotpris, nedräkning, egen JSON och RSS ställer du in i fliken <strong>Fler rutor</strong>.</p>
 
 <h2>Husdjuret Hermes</h2>
 <p>Gå till <code>http://&lt;din-pi&gt;/pet</code> och lägg ett ägg. Sidan kräver ingen pinkod.</p>
