@@ -19,11 +19,12 @@ import calendars
 import pet
 import sources
 import store
+import training
 
 LLM = Path(os.environ.get("HOMEDASH_LLM") or "/opt/homedash-llm")
 PORT = int(os.environ.get("HOMEDASH_LLM_PORT", "8091"))
 FILE = "pet_lines.json"
-TOPICS = ("weather", "calendar", "training", "price")
+TOPICS = ("weather", "calendar", "training", "form", "price")
 ROTATE_HOURS = 2       # så länge visas samma mening
 MIN_GAP = 1800         # sekunder mellan att modellen startas
 
@@ -41,7 +42,24 @@ EXAMPLES = {
     "calendar": "My little wings love a sunny morning!",
     "training": "Cheap power today, time to charge my tiny sandals!",
     "price": "You ran so fast, my hat almost flew off!",
+    "form": "Rainy day, let us stay in and read!",
 }
+
+# Rådet för varje formzon i Intervals: till modellen, och färdiga meningar som reserv
+ADVICE = {
+    "transition": ("Your owner has rested for long. Suggest getting back to training.",
+                   ["Long rest! Time to get moving again?", "I almost forgot what your shoes look like."]),
+    "fresh": ("Your owner is well rested. Suggest a hard workout or a race.",
+              ["You are fresh. Go and do something fun!", "Rested legs! Today could be a fast day."]),
+    "grey": ("Your owner has not trained much. Suggest that it is time to train.",
+             ["Maybe time to train? You have been slacking.", "Grey zone. My sandals are getting bored."]),
+    "optimal": ("Your owner is training well. Give praise.",
+                ["Great training! Keep it up.", "Just the right load. I am proud of you."]),
+    "risk": ("Your owner has trained too hard. Suggest resting.",
+             ["Maybe time to chill?", "Too much! Even messengers need a break."]),
+}
+TRAINED_TODAY = ("Your owner trained today. Give praise.",
+                 ["You trained today. Nice work!", "Good session! Now eat something."])
 
 SPARE = {
     "happy": {
@@ -89,6 +107,12 @@ def facts(config, state, trained, passes):
     elif mood_is_known(state):
         total = round(pet.week_minutes(state, pet.monday(today), trained))
         result["training"] = f"Your owner has trained {total} of {pet.GOAL} minutes this week."
+    summary = training.summary(config)
+    form = summary.get("form")
+    if form:
+        advice = TRAINED_TODAY if done and form["key"] == "grey" else ADVICE[form["key"]]
+        result["form"] = (f"Fitness {round(form['fitness'])}, fatigue {round(form['fatigue'])}, "
+                          f"form {form['label']} ({form['zone']}). {advice[0]}")
     price = sources.price(config)
     if "error" not in price:
         result["price"] = f"The best charging price today is {price['kr']:.2f} kronor."
@@ -113,8 +137,12 @@ def tidy(text, example=""):
     return line
 
 
-def spare(mood, topic, day):
-    choices = SPARE["sour" if mood == "sour" else "happy"][topic]
+def spare(mood, topic, day, fact=""):
+    if topic == "form":  # rådet följer zonen, oavsett humör
+        choices = next(lines for advice, lines in [*ADVICE.values(), TRAINED_TODAY]
+                       if fact.endswith(advice))
+    else:
+        choices = SPARE["sour" if mood == "sour" else "happy"][topic]
     return random.Random(f"{day}{topic}{mood}").choice(choices)
 
 
@@ -131,6 +159,8 @@ def line(state):
     lines = saved(now.date())["lines"]
     topic = TOPICS[(now.toordinal() * 24 + now.hour) // ROTATE_HOURS % len(TOPICS)]
     entry = lines.get(topic)
+    if topic == "form" and not entry:  # ingen form känd (än)
+        topic, entry = "training", lines.get("training")
     if entry and entry["mood"] == pet.mood(state):
         return entry["text"]
     return spare(pet.mood(state), topic, now.date())
@@ -187,8 +217,9 @@ def refresh(config):
     mood = pet.mood(state)
     new = {}
     for topic, fact in facts(config, state, trained, passes).items():
-        # temperaturen ändras hela tiden, så för vädret räknas bara himlen
-        stable = fact.rsplit(",", 1)[0] if topic == "weather" else fact
+        # siffror som ändras hela tiden ska inte starta modellen: bara himlen respektive rådet
+        stable = (fact.rsplit(",", 1)[0] if topic == "weather" else
+                  fact.split("). ", 1)[-1] if topic == "form" else fact)
         key = hashlib.sha256(f"{mood}|{stable}".encode()).hexdigest()
         if data["lines"].get(topic, {}).get("key") != key:
             new[topic] = (key, fact)
@@ -206,10 +237,10 @@ def refresh(config):
         except (OSError, RuntimeError, requests.RequestException, KeyError, ValueError):
             store.write_json(store.DATA / FILE, data)
             raise
-    for topic, (key, _) in new.items():
+    for topic, (key, fact) in new.items():
         text = tidy(answers.get(topic, ""), EXAMPLES[topic])
         data["lines"][topic] = {"key": key, "mood": mood, "model": bool(text),
-                                "text": text or spare(mood, topic, now.date())}
+                                "text": text or spare(mood, topic, now.date(), fact)}
     if not installed():
         for entry in data["lines"].values():
             entry["key"] = ""  # så att modellen får skriva om när den väl är på plats

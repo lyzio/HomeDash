@@ -13,7 +13,8 @@ main section{margin:0;padding:12px 22px;border-radius:18px;font-size:clamp(13px,
 h2{margin:0 0 6px;font-size:1em;color:{{ theme.primary }}}
 p{margin:6px 0}
 .big{font-size:clamp(36px,min(7.5vw,11vh),96px);line-height:1.1}
-.badge{display:block;text-align:center;border-radius:12px;padding:8px;font-weight:700;color:#000}
+.training{display:flex;flex-direction:column}.training>*{flex:none}
+.badge{margin-top:auto;display:block;text-align:center;border-radius:12px;padding:8px;font-weight:700;color:#000}
 .transition{background:#ffd23f}.fresh{background:#5aa9ff}.grey{background:#b8c0c8}.optimal{background:#4cd97b}.risk{background:#ff6b6b}
 .event{display:flex;gap:12px;align-items:baseline;border-left:6px solid;padding-left:10px;margin:6px 0}
 .event span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -48,13 +49,14 @@ main{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,.85fr)}
   <p>{{ number(weather.low) }}° till {{ number(weather.high) }}° · {{ number(weather.wind) }} m/s · {{ number(weather.rain, 1) }} mm</p>
   {% if weather.stale %}<p><small>{{ weather.stale }}</small></p>{% endif %}{% endif %}
 </section>
-<section>
+<section class="training">
   <h2>Träning</h2>
   {% if training.error %}<p>{{ training.error }}</p>{% else %}
     {% if training.last %}<p><strong>{{ training.last.name }}</strong><br>{{ training.last.details }}</p>{% else %}<p>{{ training.note }}</p>{% endif %}
     {% if training.form %}<p>Fitness {{ number(training.form.fitness) }} · Fatigue {{ number(training.form.fatigue) }} <br>Form {{ training.form.label }}</p>
-    <p class="badge {{ training.form.key }}">{{ training.form.zone }}</p>{% endif %}
+    {% endif %}
     {% if training.stale %}<p><small>{{ training.stale }}</small></p>{% endif %}
+    {% if training.form %}<p class="badge {{ training.form.key }}">{{ training.form.zone }}</p>{% endif %}
   {% endif %}
 </section>
 <section>

@@ -108,9 +108,24 @@ assert voice.tidy("Sunny day, I’ll make you warm.", "Sunny day, I'll keep you 
 assert voice.tidy("Today, I am feeling a bit gloomy with a rainy and 4 degrees forecast, but I am") is None
 assert voice.tidy("One. Two three.") is None and voice.tidy("Rain again. Oh well.") == "Rain again."
 for mood in voice.SPARE:
-    for topic in voice.TOPICS:
+    for topic in voice.SPARE[mood]:
         for text in voice.SPARE[mood][topic]:
             assert len(text) <= 80, text
+# Formråden: ett per zon i Intervals, och reservmeningen följer zonen
+import training
+assert set(voice.ADVICE) == set(render.ZONES)
+for value, expected in ((0, "train"), (-40, "chill")):
+    key = training.zone(value)[0]
+    fact = f"Fitness 38, fatigue 44, form {value} (x). {voice.ADVICE[key][0]}"
+    assert voice.spare("happy", "form", date(2026, 12, 12), fact) in voice.ADVICE[key][1]
+assert "Maybe time to chill?" in voice.ADVICE["risk"][1]
+real = training.summary
+training.summary = lambda c: {"form": {"fitness": 38.0, "fatigue": 60.0, "label": "-58 %", "key": "risk", "zone": "High risk"}}
+got = voice.facts(dict(store.DEFAULTS), {"hatched": False, "dead": False, "vacation": False}, {}, [])
+assert got["form"].startswith("Fitness 38, fatigue 60, form -58 % (High risk).") and "resting" in got["form"], got
+training.summary = real
+for _, texts in [*voice.ADVICE.values(), voice.TRAINED_TODAY]:
+    assert all(len(x) <= 80 for x in texts)
 
 # Alla stadier och humör går att rita, på båda skärmarna bara i skärmens färger
 from PIL import Image, ImageDraw

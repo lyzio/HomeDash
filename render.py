@@ -229,17 +229,18 @@ def draw_dashboard(config, screen, price, weather, training, agenda, theme, pet=
             text(left, 356, f"Fitness {number(form['fitness'])}   Fatigue {number(form['fatigue'])}",
                  "body", 20, black, wide)
             text(left, 384, f"Form {form['label']}", "body", 20, black, wide)
-            box = (left, 414, left + wide - 8, 454)
+            bottom = 454 if training["stale"] else 466  # längst ner i rutan
+            box = (left, bottom - 40, left + wide - 8, bottom)
             middle = (box[0] + box[2]) // 2
             name = chosen.get(form["key"])
             if name not in surfaces(screen):
                 name = "black"
             area(draw, box, name)
             if name in MIXES:  # vit platta så att namnet går att läsa på mönstret
-                draw.rectangle((middle - 90, 418, middle + 90, 450), fill=RGB["white"])
+                draw.rectangle((middle - 90, bottom - 36, middle + 90, bottom - 4), fill=RGB["white"])
             ink = black if name in MIXES or name in ("white", "yellow", "green") else RGB["white"]
             zone = font("heading", 24)
-            draw.text((middle - draw.textlength(form["zone"], font=zone) / 2, 420), form["zone"],
+            draw.text((middle - draw.textlength(form["zone"], font=zone) / 2, bottom - 34), form["zone"],
                       font=zone, fill=ink)
         if training["stale"]:
             text(left, 458, training["stale"], "body", 14, black, wide)
