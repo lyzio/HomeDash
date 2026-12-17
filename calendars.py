@@ -87,6 +87,14 @@ def discover(url, user, password):
     return found
 
 
+def merge(old, found):
+    """Lägger till nya kalendrar sist. Redan kända behåller sitt val, inget tas bort.
+    Returnerar (ny lista, antal nya)."""
+    known = {part["url"] for part in old}
+    new = [part for part in found if part["url"] not in known]
+    return old + new, len(new)
+
+
 def fetch_caldav(entry):
     """Hämtar två veckor framåt, så att dagarna finns kvar om nätet går ner."""
     start = sources.now().replace(hour=0, minute=0, second=0, microsecond=0)

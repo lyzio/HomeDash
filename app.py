@@ -353,6 +353,31 @@ def change_calendar(ident):
     return redirect(url_for("admin"))
 
 
+@app.post("/admin/kalender/<ident>/sok")
+@logged_in
+def find_calendars(ident):
+    config = store.load()
+    entry = next((c for c in config["calendars"] if c["id"] == ident and c["kind"] == "caldav"), None)
+    if entry is None:
+        abort(404)
+    try:
+        found = calendars.discover(entry["url"], entry["user"], entry["password"])
+    except (requests.RequestException, ValueError, SyntaxError) as error:
+        code = getattr(getattr(error, "response", None), "status_code", None)
+        flash(f"Kunde inte söka: {'servern svarade ' + str(code) if code else 'fel adress eller inloggning'}.")
+        return redirect(url_for("admin"))
+    with store.LOCK:
+        config = store.load()
+        entry = next((c for c in config["calendars"] if c["id"] == ident), None)
+        if entry is None:
+            abort(404)
+        entry["parts"], added = calendars.merge(entry.get("parts", []), found)
+        store.save(config)
+    flash(f"{added} ny kalender lades till." if added == 1 else
+          f"{added} nya kalendrar lades till." if added else "Inga nya kalendrar hittades.")
+    return redirect(url_for("admin"))
+
+
 @app.post("/admin/rita")
 @logged_in
 def redraw():

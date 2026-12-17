@@ -107,6 +107,17 @@ for f in tmp.glob("cache_*.json"): f.unlink()
 c.post("/admin/spara", data={"csrf": t, "charge_url": "https://elpris.example/data", "theme_url": "https://brand.example/t", "intervals_key": "nyckel123", "form_mode": "percent"})
 c.post("/admin/kalender", data={"csrf": t, "kind": "ics", "name": "Google", "url": "https://cal.example/hemlig.ics", "color_ink": "blue"})
 c.post("/admin/kalender", data={"csrf": t, "kind": "caldav", "name": "Soverin", "url": "https://caldav.example.net", "user": "u", "password": "hemligt-losen", "color_ink": "red"})
+# Sök kalendrar igen: nya läggs till, valda behåller sitt val, inget tas bort
+ident = next(x["id"] for x in store.load()["calendars"] if x["kind"] == "caldav")
+cfg = store.load(); cfg["calendars"][1]["parts"][0]["show"] = False; store.save(cfg)
+assert calendars.merge([{"url": "a", "show": False}], [{"url": "a", "show": True}, {"url": "b", "show": True}]) == (
+    [{"url": "a", "show": False}, {"url": "b", "show": True}], 1)
+assert "Sök kalendrar igen" in c.get("/admin").text
+c.post(f"/admin/kalender/{ident}/sok", data={"csrf": t})
+parts = [x for x in store.load()["calendars"] if x["id"] == ident][0]["parts"]
+assert len(parts) == 1 and parts[0]["show"] is False, parts
+assert c.post(f"/admin/kalender/{ident}/sok", data={"csrf": "fel"}).status_code in (400, 403)
+cfg = store.load(); cfg["calendars"][1]["parts"][0]["show"] = True; store.save(cfg)
 page = c.get("/").text
 # Fasta klockslag, så att testet inte beror på när det körs
 real_now = sources.now

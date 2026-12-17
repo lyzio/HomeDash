@@ -119,6 +119,7 @@ details{border-top:1px solid;padding:6px 0}summary{cursor:pointer;font-weight:70
     {% endfor %}
     {{ color_selects(cal.colors) }}
     <button>Spara</button> <button name="remove" value="1">Ta bort</button>
+    {% if cal.kind == "caldav" %}<button formaction="{{ url_for('find_calendars', ident=cal.id) }}">Sök kalendrar igen</button>{% endif %}
   </form>
   {% endfor %}
 
